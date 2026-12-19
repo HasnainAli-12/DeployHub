@@ -1,4 +1,4 @@
-
+<!-- 
 {% extends "base.html" %}
 {% block content %}
 
@@ -47,6 +47,54 @@
         </p>
 
     </div>
+</div>
+
+{% endblock %} -->
+
+{% extends "base.html" %} {% block content %}
+
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="auth-logo">D</div>
+      <span class="eyebrow">DEPLOYHUB LITE</span>
+      <h2>Welcome Back</h2>
+      <p>Sign in to manage your application deployments.</p>
+    </div>
+
+    <form method="post" class="auth-form">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          name="username"
+          type="text"
+          placeholder="Enter your username"
+          autocomplete="username"
+          required
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        />
+      </div>
+
+      <button type="submit">Sign In to DeployHub →</button>
+    </form>
+
+    <p class="auth-footer">
+      Don't have an account?
+      <a href="/register">Create account</a>
+    </p>
+  </div>
 </div>
 
 {% endblock %}

@@ -1,216 +1,704 @@
+/* ==============================
+   GLOBAL STYLES
+============================== */
 
 * {
-    box-sizing: border-box;
+  box-sizing: border-box;
 }
 
 body {
-    font-family: Inter, system-ui, -apple-system, sans-serif;
-    margin: 0;
-    background: #f1f5f9;
-    color: #172033;
-    min-height: 100vh;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  margin: 0;
+  background: #f5f7fb;
+  color: #172033;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
-nav {
-    background: #14243d;
-    color: #fff;
-    padding: 16px 7%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+a {
+  text-decoration: none;
 }
 
-nav a {
-    color: #fff;
-    text-decoration: none;
+button,
+input {
+  font-family: inherit;
 }
 
-nav a:hover {
-    color: #93c5fd;
+/* ==============================
+   NAVIGATION
+============================== */
+
+.navbar {
+  background: #111c32;
+  color: white;
+  padding: 17px 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 3px 15px rgba(15, 23, 42, 0.12);
 }
 
-main {
-    max-width: 1000px;
-    margin: 32px auto;
-    padding: 0 18px;
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 20px;
+  letter-spacing: -0.5px;
 }
 
-/* Authentication pages */
+.nav-logo {
+  width: 38px;
+  height: 38px;
+  background: #2563eb;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.brand-tag {
+  font-size: 10px;
+  color: #93baff;
+  background: rgba(59, 130, 246, 0.15);
+  padding: 4px 6px;
+  border-radius: 5px;
+  margin-left: 5px;
+  letter-spacing: 1px;
+}
+
+.logout-link {
+  color: #d5dfef;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  transition: 0.2s;
+}
+
+.logout-link:hover {
+  color: #60a5fa;
+}
+
+/* ==============================
+   MAIN LAYOUT
+============================== */
+
+.main-container {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 42px 28px;
+  flex: 1;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.page-header h1 {
+  margin: 7px 0;
+  font-size: 31px;
+  color: #14213a;
+  letter-spacing: -1px;
+}
+
+.page-header p {
+  color: #78869b;
+  font-size: 14px;
+  margin: 0;
+}
+
+.eyebrow {
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.5px;
+}
+
+.header-icon {
+  width: 57px;
+  height: 57px;
+  background: #e9f0ff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 29px;
+  border-radius: 16px;
+}
+
+/* ==============================
+   DEPLOYMENT FORM
+============================== */
+
+.deploy-section,
+.deployments-section {
+  background: white;
+  border: 1px solid #e8edf5;
+  border-radius: 15px;
+  padding: 27px;
+  margin-bottom: 25px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.035);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.section-heading h2 {
+  margin: 0 0 7px;
+  font-size: 19px;
+  color: #17243c;
+}
+
+.section-heading p {
+  margin: 0;
+  font-size: 13px;
+  color: #8995a8;
+}
+
+.section-icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eff5ff;
+  color: #2563eb;
+  font-size: 23px;
+  border-radius: 10px;
+}
+
+.deploy-form {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 0.9fr;
+  gap: 16px;
+  align-items: end;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.input-group label,
+.form-group label {
+  font-size: 13px;
+  color: #34435b;
+  font-weight: 650;
+}
+
+.input-group input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  outline: none;
+  background: #fafbfe;
+  font-size: 13px;
+  transition: 0.2s;
+}
+
+.input-group input:focus {
+  border-color: #3b82f6;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.deploy-button-wrapper {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 5px;
+}
+
+.primary-button {
+  padding: 12px 21px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.primary-button:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+/* ==============================
+   DEPLOYMENT TABLE
+============================== */
+
+.deployments-heading {
+  margin-bottom: 20px;
+}
+
+.deployment-label {
+  background: #eff5ff;
+  color: #2563eb;
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #edf0f5;
+  border-radius: 10px;
+}
+
+.deployment-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  background: white;
+}
+
+.deployment-table th {
+  background: #f8faff;
+  color: #8995a8;
+  padding: 15px 13px;
+  text-align: left;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.8px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.deployment-table td {
+  padding: 16px 13px;
+  border-bottom: 1px solid #edf0f5;
+  font-size: 12px;
+  color: #4b5870;
+  vertical-align: middle;
+}
+
+.deployment-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.deployment-table tbody tr:hover {
+  background: #fafcff;
+}
+
+.app-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.app-name strong {
+  color: #26364f;
+  font-size: 13px;
+}
+
+.app-icon {
+  width: 31px;
+  height: 31px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eaf1ff;
+  color: #2563eb;
+  border-radius: 8px;
+  font-weight: 800;
+}
+
+.repo-cell {
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #eff6ff;
+  color: #2563eb;
+  padding: 6px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  background: #3b82f6;
+  border-radius: 50%;
+}
+
+.live-link {
+  color: #2563eb;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.live-link:hover {
+  text-decoration: underline;
+}
+
+.muted-text {
+  color: #a0aabb;
+}
+
+.action-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.action-link {
+  font-size: 11px;
+  font-weight: 650;
+  transition: 0.2s;
+}
+
+.logs-link {
+  color: #64748b;
+}
+
+.redeploy-link {
+  color: #2563eb;
+}
+
+.delete-link {
+  color: #dc5555;
+}
+
+.action-link:hover {
+  text-decoration: underline;
+}
+
+/* ==============================
+   AUTHENTICATION PAGES
+============================== */
 
 .auth-wrapper {
-    min-height: 75vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 35px 16px;
+  min-height: 75vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 35px 16px;
 }
 
 .auth-card {
-    width: 100%;
-    max-width: 430px;
-    background: #fff;
-    padding: 38px;
-    border-radius: 18px;
-    box-shadow: 0 12px 40px rgba(15, 23, 42, 0.09);
-    border: 1px solid #e8edf4;
+  width: 100%;
+  max-width: 440px;
+  background: white;
+  padding: 42px;
+  border-radius: 17px;
+  box-shadow: 0 12px 45px rgba(15, 23, 42, 0.07);
+  border: 1px solid #e8edf5;
 }
 
 .auth-brand {
-    text-align: center;
-    margin-bottom: 28px;
+  text-align: center;
+  margin-bottom: 30px;
 }
 
 .auth-logo {
-    width: 54px;
-    height: 54px;
-    margin: 0 auto 16px;
-    background: #1f3a5f;
-    color: white;
-    border-radius: 15px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 25px;
-    font-weight: 800;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 18px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: white;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 27px;
+  font-weight: 800;
+  box-shadow: 0 7px 18px rgba(37, 99, 235, 0.22);
 }
 
 .auth-brand h2 {
-    font-size: 27px;
-    margin: 0 0 8px;
-    color: #14243d;
+  font-size: 27px;
+  margin: 9px 0;
+  color: #14243d;
+  letter-spacing: -0.7px;
 }
 
 .auth-brand p {
-    margin: 0;
-    color: #718096;
-    font-size: 14px;
+  margin: 0;
+  color: #8490a3;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .auth-form {
-    display: flex;
-    flex-direction: column;
-    gap: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
 }
 
 .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.form-group label {
-    font-size: 14px;
-    font-weight: 600;
-    color: #334155;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
 }
 
 .auth-form input {
-    width: 100%;
-    padding: 13px 14px;
-    margin: 0;
-    border: 1px solid #d8e0eb;
-    border-radius: 9px;
-    font-size: 15px;
-    outline: none;
-    background: #f8fafc;
-    transition: 0.2s ease;
+  width: 100%;
+  padding: 13px 14px;
+  margin: 0;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  font-size: 14px;
+  outline: none;
+  background: #fafbfe;
+  transition: 0.2s;
 }
 
 .auth-form input:focus {
-    border-color: #2563eb;
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: #2563eb;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.11);
 }
 
 .auth-form button {
-    width: 100%;
-    padding: 14px;
-    margin-top: 5px;
-    border: none;
-    border-radius: 9px;
-    background: #1f3a5f;
-    color: white;
-    font-size: 15px;
-    font-weight: 650;
-    cursor: pointer;
-    transition: 0.2s ease;
+  width: 100%;
+  padding: 14px;
+  margin-top: 5px;
+  border: none;
+  border-radius: 9px;
+  background: #2563eb;
+  color: white;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s;
 }
 
 .auth-form button:hover {
-    background: #28517f;
-    transform: translateY(-1px);
+  background: #1d4ed8;
+  transform: translateY(-1px);
 }
 
 .auth-footer {
-    text-align: center;
-    color: #64748b;
-    font-size: 14px;
-    margin: 24px 0 0;
+  text-align: center;
+  color: #8290a3;
+  font-size: 13px;
+  margin: 26px 0 0;
 }
 
 .auth-footer a {
-    color: #2563eb;
-    font-weight: 650;
-    text-decoration: none;
+  color: #2563eb;
+  font-weight: 700;
 }
 
 .auth-footer a:hover {
-    text-decoration: underline;
+  text-decoration: underline;
 }
 
-/* Existing application styles */
+/* ==============================
+   DEPLOYMENT LOGS
+============================== */
 
-input {
-    padding: 8px;
-    margin: 4px;
-    border: 1px solid #bbb;
-    border-radius: 4px;
+.logs-page {
+  width: 100%;
 }
 
-button {
-    padding: 8px 16px;
-    background: #1f3a5f;
-    color: #fff;
-    border: 0;
-    border-radius: 4px;
-    cursor: pointer;
+.logs-card {
+  background: #111827;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid #263247;
+  box-shadow: 0 8px 25px rgba(15, 23, 42, 0.1);
 }
 
-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: #fff;
+.logs-header {
+  background: #1b2638;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
 }
 
-th, td {
-    padding: 8px;
-    border-bottom: 1px solid #ddd;
-    text-align: left;
-    font-size: 14px;
+.logs-header > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
 }
+
+.terminal-dot {
+  width: 9px;
+  height: 9px;
+  background: #60a5fa;
+  border-radius: 50%;
+}
+
+.logs-header strong {
+  font-size: 13px;
+}
+
+.terminal-title {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: #151f30;
+  color: #8fa4c2;
+  font-size: 10px;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+
+.logs-card pre {
+  background: #111827;
+  color: #c5d5eb;
+  padding: 24px;
+  margin: 0;
+  min-height: 250px;
+  max-height: 600px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.back-link {
+  display: inline-block;
+  margin-top: 23px;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+/* ==============================
+   FLASH MESSAGES
+============================== */
 
 .flash {
-    background: #fff3cd;
-    padding: 10px 14px;
-    border-radius: 7px;
-    margin-bottom: 15px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 13px 16px;
+  border-radius: 9px;
+  margin-bottom: 22px;
+  font-size: 13px;
 }
 
-pre {
-    background: #111;
-    color: #ddd;
-    padding: 12px;
-    overflow: auto;
-    white-space: pre-wrap;
+/* ==============================
+   FOOTER
+============================== */
+
+.footer {
+  text-align: center;
+  padding: 17px;
+  border-top: 1px solid #e8edf5;
+  background: white;
 }
 
-@media (max-width: 480px) {
-    .auth-card {
-        padding: 27px 21px;
-    }
+.footer p {
+  color: #9aa5b5;
+  font-size: 11px;
+  margin: 0;
+}
 
-    .auth-brand h2 {
-        font-size: 24px;
-    }
+/* ==============================
+   RESPONSIVE DESIGN
+============================== */
+
+@media (max-width: 900px) {
+  .deploy-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .port-group {
+    grid-column: 1 / -1;
+  }
+
+  .main-container {
+    padding: 30px 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  .navbar {
+    padding: 14px 5%;
+  }
+
+  .main-container {
+    padding: 25px 14px;
+  }
+
+  .page-header h1 {
+    font-size: 25px;
+  }
+
+  .deploy-section,
+  .deployments-section {
+    padding: 19px 15px;
+  }
+
+  .deploy-form {
+    grid-template-columns: 1fr;
+  }
+
+  .port-group {
+    grid-column: auto;
+  }
+
+  .deploy-button-wrapper {
+    justify-content: stretch;
+  }
+
+  .primary-button {
+    width: 100%;
+  }
+
+  .section-heading {
+    gap: 10px;
+  }
+
+  .deployment-label {
+    display: none;
+  }
+
+  .auth-card {
+    padding: 30px 22px;
+  }
+
+  .auth-brand h2 {
+    font-size: 24px;
+  }
+
+  .header-icon {
+    width: 45px;
+    height: 45px;
+  }
 }

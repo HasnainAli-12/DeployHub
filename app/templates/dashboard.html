@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+<!-- {% extends "base.html" %}
 {% block content %}
 <h2>Deploy a new site</h2>
 <form method="post" action="/deploy">
@@ -23,4 +23,131 @@
 {% endfor %}
 </table>
 <script>setTimeout(function(){ location.reload(); }, 10000);</script>
+{% endblock %} -->
+
+{% extends "base.html" %} {% block content %}
+
+<div class="page-header">
+  <div>
+    <span class="eyebrow">DEPLOYMENT MANAGEMENT</span>
+    <h1>Dashboard</h1>
+    <p>Manage and monitor your application deployments.</p>
+  </div>
+  <div class="header-icon">☁</div>
+</div>
+
+<section class="deploy-section">
+  <div class="section-heading">
+    <div>
+      <h2>Deploy a New Site</h2>
+      <p>Connect your GitHub repository and launch your application.</p>
+    </div>
+    <span class="section-icon">＋</span>
+  </div>
+
+  <form method="post" action="/deploy" class="deploy-form">
+    <div class="input-group">
+      <label>GitHub Repository URL</label>
+      <input
+        name="repo_url"
+        placeholder="https://github.com/owner/repo"
+        required
+      />
+    </div>
+
+    <div class="input-group">
+      <label>Application Name</label>
+      <input name="name" placeholder="my-app" required />
+    </div>
+
+    <div class="input-group port-group">
+      <label>Port (Optional)</label>
+      <input name="port" type="number" placeholder="Default: 80" />
+    </div>
+
+    <div class="deploy-button-wrapper">
+      <button type="submit" class="primary-button">
+        <span>↗</span> Deploy Application
+      </button>
+    </div>
+  </form>
+</section>
+
+<section class="deployments-section">
+  <div class="section-heading deployments-heading">
+    <div>
+      <h2>Your Deployments</h2>
+      <p>View and manage your deployed applications.</p>
+    </div>
+    <span class="deployment-label">Deployment List</span>
+  </div>
+
+  <div class="table-container">
+    <table class="deployment-table">
+      <thead>
+        <tr>
+          <th>APPLICATION</th>
+          <th>REPOSITORY</th>
+          <th>STATUS</th>
+          <th>LIVE URL</th>
+          <th>ACTIONS</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for d in deployments %}
+        <tr>
+          <td>
+            <div class="app-name">
+              <div class="app-icon">D</div>
+              <strong>{{ d.name }}</strong>
+            </div>
+          </td>
+
+          <td class="repo-cell">{{ d.repo_url }}</td>
+
+          <td>
+            <span class="status-badge">
+              <span class="status-dot"></span>
+              {{ d.status }}
+            </span>
+          </td>
+
+          <td>
+            {% if d.url %}
+            <a class="live-link" href="{{ d.url }}" target="_blank">
+              Open Site ↗
+            </a>
+            {% else %}
+            <span class="muted-text">Not available</span>
+            {% endif %}
+          </td>
+
+          <td>
+            <div class="action-links">
+              <a href="/logs/{{ d.id }}" class="action-link logs-link">Logs</a>
+              <a href="/redeploy/{{ d.id }}" class="action-link redeploy-link"
+                >Redeploy</a
+              >
+              <a
+                href="/delete/{{ d.id }}"
+                class="action-link delete-link"
+                onclick="return confirm('Delete?');"
+                >Delete</a
+              >
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+  setTimeout(function () {
+    location.reload();
+  }, 10000);
+</script>
+
 {% endblock %}
