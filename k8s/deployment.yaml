@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: deployhub, namespace: deployhub}
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: deployhub}
+  template:
+    metadata: {labels: {app: deployhub}}
+    spec:
+      serviceAccountName: deployhub-sa
+      containers:
+      - name: deployhub
+        image: hasnainalixd/deployhub:latest
+        imagePullPolicy: Always
+        ports: [{containerPort: 5000}]
+        env:
+        - name: SECRET_KEY
+          valueFrom: {secretKeyRef: {name: deployhub-secret, key: SECRET_KEY}}
+        - name: DOCKERHUB_USER
+          valueFrom: {secretKeyRef: {name: dockerhub-cred, key: DOCKERHUB_USER}}
+        - name: BASE_DOMAIN
+          value: "52.184.34.58.nip.io"
+        - name: DATA_DIR
+          value: /data
+        readinessProbe:
+          httpGet: {path: /health, port: 5000}
+          initialDelaySeconds: 5
+        livenessProbe:
+          httpGet: {path: /health, port: 5000}
+          initialDelaySeconds: 15
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+        volumeMounts:
+        - {name: data, mountPath: /data}
+        - {name: docker-sock, mountPath: /var/run/docker.sock}
+        - {name: docker-config, mountPath: /root/.docker, readOnly: true}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: deployhub-data}
+      - name: docker-sock
+        hostPath: {path: /var/run/docker.sock}
+      - name: docker-config
+        hostPath: {path: /home/azureuser/.docker}
