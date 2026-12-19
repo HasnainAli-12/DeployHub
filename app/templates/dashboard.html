@@ -8,7 +8,7 @@
   <button type="submit">Deploy</button>
 </form>
 <h2>Your deployments</h2>
-<table>
+<table id="deployments" data-building="{{ 'yes' if deployments | selectattr('status', 'equalto', 'Building') | list else 'no' }}">
 <tr><th>Name</th><th>Repo</th><th>Status</th><th>URL</th><th>Actions</th></tr>
 {% for d in deployments %}
 <tr>
@@ -22,5 +22,14 @@
 </tr>
 {% endfor %}
 </table>
-<script>setTimeout(function(){ location.reload(); }, 10000);</script>
+<script>
+  var table = document.getElementById('deployments');
+  if (table && table.dataset.building === 'yes') {
+    setInterval(function () {
+      var typing = Array.from(document.querySelectorAll('form input'))
+        .some(function (i) { return i.value.trim() !== '' || i === document.activeElement; });
+      if (!typing) { location.reload(); }
+    }, 5000);
+  }
+</script>
 {% endblock %}
