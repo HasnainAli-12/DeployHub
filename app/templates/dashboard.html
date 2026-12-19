@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Deploy a new site</h2>
+<form method="post" action="/deploy">
+  <input name="repo_url" placeholder="https://github.com/owner/repo" required>
+  <input name="name" placeholder="app-name" required>
+  <input name="port" type="number" placeholder="Port (default 80)">
+  <button>Deploy</button>
+</form>
+<h2>Your deployments</h2>
+<table>
+<tr><th>Name</th><th>Repo</th><th>Status</th><th>URL</th><th>Actions</th></tr>
+{% for d in deployments %}
+<tr>
+  <td>{{ d.name }}</td>
+  <td>{{ d.repo_url }}</td>
+  <td>{{ d.status }}</td>
+  <td>{% if d.url %}<a href="{{ d.url }}" target="_blank">{{ d.url }}</a>{% endif %}</td>
+  <td><a href="/logs/{{ d.id }}">Logs</a> |
+      <a href="/redeploy/{{ d.id }}">Redeploy</a> |
+      <a href="/delete/{{ d.id }}" onclick="return confirm('Delete?')">Delete</a></td>
+</tr>
+{% endfor %}
+</table>
+<script>setTimeout(function(){ location.reload(); }, 10000);</script>
+{% endblock %}

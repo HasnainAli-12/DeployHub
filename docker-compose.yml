@@ -1,0 +1,11 @@
+services:
+  deployhub:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - SECRET_KEY=${SECRET_KEY:-dev-only}
+      - DOCKERHUB_USER=${DOCKERHUB_USER:-yourname}
+      - BASE_DOMAIN=${BASE_DOMAIN:-127.0.0.1.nip.io}
+    volumes:
+      - ./data:/data

@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: deployhub, namespace: deployhub}
+spec:
+  rules:
+  - host: deployhub.52.184.34.58.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service: {name: deployhub, port: {number: 80}}

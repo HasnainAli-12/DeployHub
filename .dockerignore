@@ -1,0 +1,7 @@
+__pycache__/
+instance/
+data/
+.git/
+.env
+*.pem
+venv/

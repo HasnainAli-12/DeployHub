@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: deployhub-sa, namespace: deployhub}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: deployer, namespace: user-apps}
+rules:
+- apiGroups: ["", "apps", "networking.k8s.io"]
+  resources: ["deployments", "services", "ingresses", "pods"]
+  verbs: ["get", "list", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: deployer-binding, namespace: user-apps}
+subjects:
+- {kind: ServiceAccount, name: deployhub-sa, namespace: deployhub}
+roleRef: {kind: Role, name: deployer, apiGroup: rbac.authorization.k8s.io}
