@@ -1,4 +1,6 @@
-{% extends "base.html" %} {% block content %}
+
+{% extends "base.html" %}
+{% block content %}
 
 <div class="page-header">
   <div>
@@ -21,11 +23,7 @@
   <form method="post" action="/deploy" class="deploy-form">
     <div class="input-group">
       <label>GitHub Repository URL</label>
-      <input
-        name="repo_url"
-        placeholder="https://github.com/owner/repo"
-        required
-      />
+      <input name="repo_url" placeholder="https://github.com/owner/repo" required />
     </div>
 
     <div class="input-group">
@@ -56,7 +54,11 @@
   </div>
 
   <div class="table-container">
-    <table class="deployment-table">
+    <table
+      id="deployments"
+      class="deployment-table"
+      data-building="{{ 'yes' if deployments | selectattr('status', 'equalto', 'Building') | list else 'no' }}"
+    >
       <thead>
         <tr>
           <th>APPLICATION</th>
@@ -88,7 +90,7 @@
 
           <td>
             {% if d.url %}
-            <a class="live-link" href="{{ d.url }}" target="_blank">
+            <a class="live-link" href="{{ d.url }}" target="_blank" rel="noopener noreferrer">
               Open Site ↗
             </a>
             {% else %}
@@ -99,15 +101,12 @@
           <td>
             <div class="action-links">
               <a href="/logs/{{ d.id }}" class="action-link logs-link">Logs</a>
-              <a href="/redeploy/{{ d.id }}" class="action-link redeploy-link"
-                >Redeploy</a
-              >
+              <a href="/redeploy/{{ d.id }}" class="action-link redeploy-link">Redeploy</a>
               <a
                 href="/delete/{{ d.id }}"
                 class="action-link delete-link"
                 onclick="return confirm('Delete?');"
-                >Delete</a
-              >
+              >Delete</a>
             </div>
           </td>
         </tr>
@@ -118,9 +117,20 @@
 </section>
 
 <script>
-  setTimeout(function () {
-    location.reload();
-  }, 10000);
+  var table = document.getElementById('deployments');
+
+  if (table && table.dataset.building === 'yes') {
+    setInterval(function () {
+      var typing = Array.from(document.querySelectorAll('form input'))
+        .some(function (i) {
+          return i.value.trim() !== '' || i === document.activeElement;
+        });
+
+      if (!typing) {
+        location.reload();
+      }
+    }, 5000);
+  }
 </script>
 
 {% endblock %}
