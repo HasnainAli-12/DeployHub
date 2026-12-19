@@ -1,49 +1,116 @@
 {% extends "base.html" %} {% block content %}
 
-<div class="auth-wrapper">
-  <div class="auth-card">
-    <div class="auth-brand">
-      <div class="auth-logo">D</div>
-      <span class="eyebrow">JOIN DEPLOYHUB</span>
-      <h2>Create Account</h2>
-      <p>Get started with simple and reliable deployments.</p>
+<div class="auth-layout">
+  <section class="auth-form-panel">
+    <div class="auth-form-container">
+      <div class="form-top-label">
+        <span class="form-status-dot"></span>
+        GET STARTED WITH DEPLOYHUB
+      </div>
+
+      <div class="auth-heading">
+        <h2>Create your account</h2>
+        <p>Set up your account and start managing deployments.</p>
+      </div>
+
+      <form method="post" class="auth-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            placeholder="Choose a username"
+            minlength="3"
+            autocomplete="username"
+            required
+          />
+          <span class="field-hint">At least 3 characters.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            placeholder="Create a password"
+            minlength="6"
+            autocomplete="new-password"
+            required
+          />
+          <span class="field-hint">At least 6 characters.</span>
+        </div>
+
+        {% with messages = get_flashed_messages() %} {% if messages %}
+        <div class="auth-alert" role="alert">
+          <span class="alert-icon">!</span>
+          <div>
+            {% for message in messages %}
+            <p>{{ message }}</p>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %} {% endwith %}
+
+        <button type="submit">
+          Create Account
+          <span>→</span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <span>Already have an account?</span>
+        <a href="/login" class="auth-switch-link">Sign in →</a>
+      </div>
+
+      <div class="form-bottom-note">Your deployment workspace starts here</div>
+    </div>
+  </section>
+
+  <section class="auth-brand-panel">
+    <div class="brand-decoration circle-one"></div>
+    <div class="brand-decoration circle-two"></div>
+    <div class="brand-decoration circle-three"></div>
+    <div class="brand-grid"></div>
+
+    <div class="brand-panel-content">
+      <div class="large-brand-logo">
+        <span>D</span>
+      </div>
+
+      <div class="brand-name">DEPLOYHUB <span>LITE</span></div>
+
+      <div class="brand-divider"></div>
+
+      <h1>Your next deployment<br />starts here.</h1>
+
+      <p>
+        Bring your projects together with a simple deployment workspace designed
+        to make managing applications easier.
+      </p>
+
+      <div class="brand-features">
+        <div class="brand-feature">
+          <span class="feature-check">✓</span>
+          Get started in minutes
+        </div>
+        <div class="brand-feature">
+          <span class="feature-check">✓</span>
+          Manage your applications
+        </div>
+        <div class="brand-feature">
+          <span class="feature-check">✓</span>
+          Access deployment logs
+        </div>
+      </div>
     </div>
 
-    <form method="post" class="auth-form">
-      <div class="form-group">
-        <label for="username">Username</label>
-        <input
-          id="username"
-          name="username"
-          type="text"
-          placeholder="Choose a username"
-          minlength="3"
-          autocomplete="username"
-          required
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          placeholder="Create a password"
-          minlength="6"
-          autocomplete="new-password"
-          required
-        />
-      </div>
-
-      <button type="submit">Create Account →</button>
-    </form>
-
-    <p class="auth-footer">
-      Already have an account?
-      <a href="/login">Sign in</a>
-    </p>
-  </div>
+    <div class="brand-panel-bottom">
+      <span>DEPLOYMENT MANAGEMENT PLATFORM</span>
+      <span>© 2026 DEPLOYHUB</span>
+    </div>
+  </section>
 </div>
 
 {% endblock %}

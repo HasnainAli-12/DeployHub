@@ -8,8 +8,25 @@
       rel="stylesheet"
       href="{{ url_for('static', filename='style.css') }}"
     />
+    <script>
+      // If we arrived here from the slide animation, mark the <html> element
+      // so the CSS can fade the new text in. Then clear the flag so a refresh
+      // doesn't replay the animation.
+      try {
+        if (sessionStorage.getItem("authSwitch") === "1") {
+          document.documentElement.classList.add("from-switch");
+          sessionStorage.removeItem("authSwitch");
+        }
+      } catch (e) {
+        /* sessionStorage can be blocked (private mode); safe to ignore */
+      }
+    </script>
   </head>
-  <body>
+
+  <body
+    class="{% if request.path in ['/login', '/register'] %}auth-page{% endif %}"
+  >
+    {% if request.path not in ['/login', '/register'] %}
     <nav class="navbar">
       <div class="nav-brand">
         <div class="nav-logo">D</div>
@@ -26,15 +43,84 @@
       </a>
       {% endif %}
     </nav>
+    {% endif %}
 
-    <main class="main-container">
-      {% for m in get_flashed_messages() %}
+    <main
+      class="{% if request.path in ['/login', '/register'] %}auth-main{% else %}main-container{% endif %}"
+    >
+      {% if request.path not in ['/login', '/register'] %} {% for m in
+      get_flashed_messages() %}
       <p class="flash">{{ m }}</p>
-      {% endfor %} {% block content %}{% endblock %}
+      {% endfor %} {% endif %} {% block content %}{% endblock %}
     </main>
 
+    {% if request.path not in ['/login', '/register'] %}
     <footer class="footer">
       <p>DeployHub Lite &copy; 2026. Simple. Reliable. Deployment.</p>
     </footer>
+    {% endif %} {% if request.path in ['/login', '/register'] %}
+    <script>
+      document.querySelectorAll(".auth-switch-link").forEach(function (link) {
+        link.addEventListener("click", function (event) {
+          event.preventDefault();
+
+          const layout = document.querySelector(".auth-layout");
+
+          // Ignore extra clicks while the slide is already running
+          if (!layout || layout.classList.contains("is-switching")) {
+            return;
+          }
+
+          // No slide on mobile / reduced motion, so just navigate
+          const noSlide =
+            window.matchMedia("(max-width: 760px)").matches ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (noSlide) {
+            window.location.href = link.href;
+            return;
+          }
+
+          // Pick the direction from the DESTINATION of the link, not the
+          // current URL. Going to /register slides one way, going to /login
+          // slides the other way, so this works from both pages.
+          const goingToRegister = new URL(link.href).pathname.startsWith(
+            "/register",
+          );
+
+          // Starts the slide AND fades the old text out (via .is-switching)
+          layout.classList.add("is-switching");
+          layout.classList.add(
+            goingToRegister ? "switch-to-register" : "switch-to-login",
+          );
+
+          // Tell the next page to fade its text in
+          try {
+            sessionStorage.setItem("authSwitch", "1");
+          } catch (e) {}
+
+          // Navigate after the slide finishes (CSS transition = 650ms)
+          setTimeout(function () {
+            window.location.href = link.href;
+          }, 650);
+        });
+      });
+
+      // If the browser restores this page from its back/forward cache,
+      // the slide classes from before are still on it. Clear them so the
+      // page shows normally instead of being stuck mid-slide.
+      window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+          const layout = document.querySelector(".auth-layout");
+          if (layout) {
+            layout.classList.remove(
+              "is-switching",
+              "switch-to-register",
+              "switch-to-login",
+            );
+          }
+        }
+      });
+    </script>
+    {% endif %}
   </body>
 </html>
