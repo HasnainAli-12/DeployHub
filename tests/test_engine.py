@@ -40,6 +40,10 @@ def test_manifest_ingress_has_tls():
     assert "ingressClassName: traefik" in y
     assert f"tls:\n  - hosts: [demo.{BASE_DOMAIN}]" in y
     assert "secretName: demo-tls" in y
+    assert (
+        "traefik.ingress.kubernetes.io/router.middlewares: "
+        "user-apps-redirect-https@kubernetescrd" in y
+    )
 
 
 def test_app_names_are_unique_per_user(tmp_path, monkeypatch):

@@ -12,6 +12,7 @@ DOCKERHUB_USER = os.environ.get("DOCKERHUB_USER", "yourname")
 BASE_DOMAIN = os.environ.get("BASE_DOMAIN", "127.0.0.1.nip.io")
 NAMESPACE = "user-apps"
 CLUSTER_ISSUER = "letsencrypt-prod"
+REDIRECT_MIDDLEWARE = "user-apps-redirect-https@kubernetescrd"
 REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
@@ -69,6 +70,7 @@ metadata:
   namespace: {NAMESPACE}
   annotations:
     cert-manager.io/cluster-issuer: {CLUSTER_ISSUER}
+    traefik.ingress.kubernetes.io/router.middlewares: {REDIRECT_MIDDLEWARE}
 spec:
   ingressClassName: traefik
   tls:
