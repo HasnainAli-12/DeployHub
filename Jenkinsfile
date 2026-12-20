@@ -38,6 +38,28 @@ pipeline {
             }
         }
 
+        stage('Install cert-manager') {
+            steps {
+                sh '''
+                  if ! kubectl get crd clusterissuers.cert-manager.io >/dev/null 2>&1; then
+                    echo "cert-manager is not installed. Installing cert-manager..."
+                    kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
+                  else
+                    echo "cert-manager is already installed."
+                  fi
+
+                  kubectl wait --for=condition=Established \
+                    crd/clusterissuers.cert-manager.io --timeout=180s
+                  kubectl wait --for=condition=Available \
+                    deployment/cert-manager -n cert-manager --timeout=300s
+                  kubectl wait --for=condition=Available \
+                    deployment/cert-manager-webhook -n cert-manager --timeout=300s
+                  kubectl wait --for=condition=Available \
+                    deployment/cert-manager-cainjector -n cert-manager --timeout=300s
+                '''
+            }
+        }
+
         stage('Deploy to Kubernetes') {
             steps {
                 sh '''

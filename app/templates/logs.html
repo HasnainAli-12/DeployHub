@@ -1,26 +1,32 @@
 {% extends "base.html" %} {% block content %}
 
 <div class="logs-page">
-  <div class="page-header">
+  <a href="/" class="back-link">← Back to dashboard</a>
+
+  <div class="page-header logs-header-row">
     <div>
       <span class="eyebrow">DEPLOYMENT MONITOR</span>
-      <h1>Deployment Logs</h1>
-      <p>Review the output and activity of your application.</p>
+      <h1>{{ d.name }}</h1>
+      <p class="logs-repo">
+        <a href="{{ d.repo_url }}" target="_blank" rel="noopener noreferrer"
+          >{{ d.repo_url }}</a
+        >
+      </p>
     </div>
-    <div class="header-icon">⌘</div>
+    <span class="status-badge status-{{ d.status | lower }}">
+      <span class="status-dot"></span>{{ d.status }}
+    </span>
   </div>
 
-  <section class="logs-card">
-    <div class="logs-header">
-      <div>
-        <span class="terminal-dot"></span>
-        <strong>{{ d.name }}</strong>
+  <section class="terminal-card" aria-label="Deployment logs">
+    <div class="terminal-bar">
+      <div class="terminal-dots" aria-hidden="true">
+        <span></span><span></span><span></span>
       </div>
-
-      <span class="status-badge">
-        <span class="status-dot"></span>
-        {{ d.status }}
-      </span>
+      <strong class="terminal-name">{{ d.name }} — Deployment logs</strong>
+      <button type="button" class="terminal-copy" id="copy-logs">
+        Copy logs
+      </button>
     </div>
 
     <div class="terminal-title">
@@ -28,10 +34,55 @@
       <span>DEPLOYHUB / LOGS</span>
     </div>
 
-    <pre>{{ d.logs }}</pre>
+    {% if d.logs %}
+    <pre class="terminal-body" id="log-output">{% for line in d.logs.splitlines() %}<span class="log-line{% if line.startswith('$ ') %} log-cmd{% elif 'ERROR' in line %} log-err{% endif %}">{{ line if line else ' ' }}</span>{% endfor %}</pre>
+    {% else %}
+    <div class="terminal-empty">No logs yet.</div>
+    {% endif %}
   </section>
 
-  <a href="/" class="back-link">← Back to Dashboard</a>
+  <div class="logs-actions">
+    {% if d.status != 'Building' %}
+    <form method="post" action="/redeploy/{{ d.id }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="primary-button">
+        <span aria-hidden="true">↗</span>
+        Redeploy
+      </button>
+    </form>
+    {% else %}
+    <span class="muted-text">
+      Building… this page refreshes every 5 seconds when new logs arrive.
+    </span>
+    {% endif %}
+  </div>
 </div>
+
+<script>
+  (function () {
+    var copy = document.getElementById("copy-logs");
+    var out = document.getElementById("log-output");
+
+    if (copy && out) {
+      copy.addEventListener("click", function () {
+        var text = out.innerText;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            copy.textContent = "Copied";
+            setTimeout(function () {
+              copy.textContent = "Copy logs";
+            }, 1500);
+          });
+        }
+      });
+    }
+
+    if ({{ 'true' if d.status == 'Building' else 'false' }}) {
+      setInterval(function () {
+        location.reload();
+      }, 5000);
+    }
+  })();
+</script>
 
 {% endblock %}

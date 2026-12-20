@@ -1,160 +1,207 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %} {% block content %} {% set building = deployments |
+selectattr('status', 'equalto', 'Building') | list | length %} {% set failed =
+deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
 
 <div class="page-header">
   <div>
     <span class="eyebrow">DEPLOYMENT MANAGEMENT</span>
-    <h1>Dashboard</h1>
+    <h1>Hi, {{ current_user.username }}</h1>
     <p>Manage and monitor your application deployments.</p>
   </div>
-  <div class="header-icon">☁</div>
+  <div class="header-icon" aria-hidden="true">☁</div>
 </div>
 
-<section class="deploy-section">
+<section class="summary-grid" aria-label="Deployment summary">
+  <div class="summary-card">
+    <span class="summary-label">Total apps</span>
+    <strong class="summary-value">{{ deployments | length }}</strong>
+  </div>
+  <div class="summary-card summary-running">
+    <span class="summary-label">Running</span>
+    <strong class="summary-value"
+      >{{ deployments | selectattr('status', 'equalto', 'Running') | list |
+      length }}</strong
+    >
+  </div>
+  <div class="summary-card summary-failed">
+    <span class="summary-label">Building or failed</span>
+    <strong class="summary-value">{{ building + failed }}</strong>
+  </div>
+</section>
+
+<section class="card deploy-section">
   <div class="section-heading">
     <div>
-      <h2>Deploy a New Site</h2>
+      <h2>Deploy a new app</h2>
       <p>Connect your GitHub repository and launch your application.</p>
     </div>
-    <span class="section-icon">＋</span>
+    <span class="section-icon" aria-hidden="true">＋</span>
   </div>
 
   <form method="post" action="/deploy" class="deploy-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
     <div class="input-group">
-      <label>GitHub Repository URL</label>
+      <label for="repo_url">GitHub repository URL</label>
       <input
+        id="repo_url"
         name="repo_url"
+        type="url"
         placeholder="https://github.com/owner/repo"
+        autocomplete="off"
         required
       />
     </div>
 
     <div class="input-group">
-      <label>Application Name</label>
-      <input name="name" placeholder="my-app" required />
+      <label for="app_name">App name</label>
+      <input
+        id="app_name"
+        name="name"
+        type="text"
+        placeholder="my-app"
+        minlength="3"
+        maxlength="30"
+        autocomplete="off"
+        required
+      />
     </div>
 
     <div class="input-group port-group">
-      <label>Port (Optional)</label>
-      <input name="port" type="number" placeholder="Default: 80" />
+      <label for="port">Port <span class="optional">(optional)</span></label>
+      <input
+        id="port"
+        name="port"
+        type="number"
+        min="1"
+        max="65535"
+        placeholder="80"
+        autocomplete="off"
+      />
     </div>
 
     <div class="deploy-button-wrapper">
       <button type="submit" class="primary-button">
-        <span>↗</span> Deploy Application
+        <span aria-hidden="true">↗</span>
+        Deploy application
       </button>
     </div>
+
+    <p class="form-hint">
+      Repository URL must look like https://github.com/owner/repo. App name:
+      3–30 lowercase letters, numbers or hyphens. Port defaults to 80.
+    </p>
   </form>
 </section>
 
-<section class="deployments-section">
-  <div class="section-heading deployments-heading">
+<section class="card deployments-section">
+  <div class="section-heading">
     <div>
-      <h2>Your Deployments</h2>
+      <h2>Your deployments</h2>
       <p>View and manage your deployed applications.</p>
     </div>
-    <span class="deployment-label">Deployment List</span>
+    <span class="deployment-label"
+      >{{ deployments | length }} app{{ '' if deployments | length == 1 else 's'
+      }}
+    </span>
   </div>
 
-  <div class="table-container">
-    <table
-      id="deployments"
-      class="deployment-table"
-      data-building="{{ 'yes' if deployments | selectattr('status', 'equalto', 'Building') | list else 'no' }}"
-    >
-      <thead>
-        <tr>
-          <th>APPLICATION</th>
-          <th>REPOSITORY</th>
-          <th>STATUS</th>
-          <th>DEPLOYMENT PROGRESS</th>
-          <th>LIVE URL</th>
-          <th>ACTIONS</th>
-        </tr>
-      </thead>
+  {% if deployments %}
+  <div
+    class="deploy-list"
+    id="deployments"
+    data-building="{{ 'yes' if building else 'no' }}"
+  >
+    <div class="deploy-row deploy-head" aria-hidden="true">
+      <span>Application</span>
+      <span>Repository</span>
+      <span>Status</span>
+      <span>Progress</span>
+      <span>Live URL</span>
+      <span>Actions</span>
+    </div>
 
-      <tbody>
-        {% for d in deployments %}
-        <tr>
-          <td>
-            <div class="app-name">
-              <div class="app-icon">D</div>
-              <strong>{{ d.name }}</strong>
-            </div>
-          </td>
+    {% for d in deployments %}
+    <article class="deploy-row">
+      <div class="cell-app">
+        <span class="app-icon" aria-hidden="true">D</span>
+        <strong>{{ d.name }}</strong>
+      </div>
 
-          <td class="repo-cell">{{ d.repo_url }}</td>
+      <div class="cell-repo" data-label="Repository">
+        <a
+          href="{{ d.repo_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="repo-link"
+          >{{ d.repo_url }}</a
+        >
+      </div>
 
-          <td>
-            <span class="status-badge">
-              <span class="status-dot"></span>
-              {{ d.status }}
-            </span>
-          </td>
-          <td>
-            <div class="deployment-progress" data-deployment-id="{{ d.id }}">
-              <strong class="deployment-stage">{{ d.stage }}</strong>
+      <div class="cell-status" data-label="Status">
+        <span class="status-badge status-{{ d.status | lower }}">
+          <span class="status-dot"></span>{{ d.status }}
+        </span>
+      </div>
+      <div class="cell-progress" data-label="Progress">
+        <div class="deployment-progress" data-deployment-id="{{ d.id }}">
+          <strong class="deployment-stage">{{ d.stage }}</strong>
+          <div class="progress-track">
+            <div class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+      <div class="cell-url" data-label="Live URL">
+        {% if d.url %}
+        <a
+          class="live-link"
+          href="{{ d.url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Open site ↗</a
+        >
+        {% else %}
+        <span class="muted-text">Not available</span>
+        {% endif %}
+      </div>
 
-              <div class="progress-track">
-                <div class="progress-fill"></div>
-              </div>
-            </div>
-          </td>
-          <td>
-            {% if d.url %}
-            <a
-              class="live-link"
-              href="{{ d.url }}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open Site ↗
-            </a>
-            {% else %}
-            <span class="muted-text">Not available</span>
-            {% endif %}
-          </td>
+      <div class="cell-actions" data-label="Actions">
+        <a href="/logs/{{ d.id }}" class="action-link logs-link">Logs</a>
 
-          <td>
-            <div class="action-links">
-              <a href="/logs/{{ d.id }}" class="action-link logs-link">Logs</a>
-              <form
-                method="post"
-                action="/redeploy/{{ d.id }}"
-                class="inline-form"
-              >
-                <input
-                  type="hidden"
-                  name="csrf_token"
-                  value="{{ csrf_token() }}"
-                />
-                <button type="submit" class="action-link redeploy-link">
-                  Redeploy
-                </button>
-              </form>
-              <form
-                method="post"
-                action="/delete/{{ d.id }}"
-                class="inline-form"
-                onsubmit="return confirm('Delete?');"
-              >
-                <input
-                  type="hidden"
-                  name="csrf_token"
-                  value="{{ csrf_token() }}"
-                />
-                <button type="submit" class="action-link delete-link">
-                  Delete
-                </button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        <form method="post" action="/redeploy/{{ d.id }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="action-link redeploy-link">
+            Redeploy
+          </button>
+        </form>
+
+        <form
+          method="post"
+          action="/delete/{{ d.id }}"
+          class="inline-form"
+          onsubmit="return confirm('Delete this app?');"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="action-link delete-link">Delete</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
   </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon" aria-hidden="true">◎</div>
+    <h3>No apps yet</h3>
+    <p>
+      Deploy your first site above. Your apps and their live links will show up
+      here.
+    </p>
+  </div>
+  {% endif %}
+
+  <p class="refresh-note" id="refresh-note" hidden>
+    This page refreshes every 5 seconds while an app is building.
+  </p>
 </section>
 
 <script>
@@ -197,35 +244,40 @@
 
         let progress = 0;
 
-        if (deployment.stage === "Failed") {
-          progress = 0;
-        } else {
+        if (deployment.stage !== "Failed") {
           const index = stages.indexOf(deployment.stage);
           progress = index < 0 ? 0 : (index / 7) * 100;
         }
 
         fill.style.width = progress + "%";
 
-        const row = progressElement.closest("tr");
+        const row = progressElement.closest(".deploy-row");
+        if (!row) return;
+
         const statusBadge = row.querySelector(".status-badge");
 
         if (statusBadge) {
-          statusBadge.lastChild.textContent = " " + deployment.status;
+          statusBadge.className =
+            "status-badge status-" + deployment.status.toLowerCase();
+          statusBadge.innerHTML =
+            '<span class="status-dot"></span>' + deployment.status;
         }
 
-        const liveCell = row.querySelector(".live-link, .muted-text");
+        const liveCell = row.querySelector(".cell-url");
+        const liveLink = liveCell.querySelector(".live-link");
 
         if (deployment.url) {
-          if (liveCell && liveCell.classList.contains("live-link")) {
-            liveCell.href = deployment.url;
-          } else if (liveCell) {
+          if (liveLink) {
+            liveLink.href = deployment.url;
+          } else {
+            liveCell.innerHTML = "";
             const link = document.createElement("a");
             link.className = "live-link";
             link.href = deployment.url;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            link.textContent = "Open Site ↗";
-            liveCell.replaceWith(link);
+            link.textContent = "Open site ↗";
+            liveCell.appendChild(link);
           }
         }
       });

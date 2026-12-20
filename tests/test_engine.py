@@ -34,6 +34,18 @@ def test_manifest_contains_host_and_image():
     assert "demo." in y and "user/dh-demo:1" in y
 
 
+def test_manifest_ingress_has_tls():
+    y = manifest("demo", "user/dh-demo:1", 80)
+    assert "cert-manager.io/cluster-issuer: letsencrypt-prod" in y
+    assert "ingressClassName: traefik" in y
+    assert f"tls:\n  - hosts: [demo.{BASE_DOMAIN}]" in y
+    assert "secretName: demo-tls" in y
+    assert (
+        "traefik.ingress.kubernetes.io/router.middlewares: "
+        "user-apps-redirect-https@kubernetescrd" in y
+    )
+
+
 def test_app_names_are_unique_per_user(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     app = create_app({"TESTING": True})
@@ -95,7 +107,7 @@ def test_run_deploy_waits_for_rollout(tmp_path, monkeypatch):
     with app.app_context():
         d = db.session.get(Deployment, dep_id)
         assert d.status == "Running"
-        assert d.url == f"http://u1-demo-app.{BASE_DOMAIN}"
+        assert d.url == f"https://u1-demo-app.{BASE_DOMAIN}"
 
     apply_index = next(
         i for i, c in enumerate(commands) if c[:2] == ["kubectl", "apply"]
@@ -140,7 +152,7 @@ def test_failed_redeploy_clears_url_and_removes_manifest(tmp_path, monkeypatch):
         tmp_path,
         monkeypatch,
         status="Running",
-        url="http://demo-app.127.0.0.1.nip.io",
+        url="https://u1-demo-app.127.0.0.1.nip.io",
     )
     manifest_path = None
 
@@ -164,7 +176,6 @@ def test_failed_redeploy_clears_url_and_removes_manifest(tmp_path, monkeypatch):
         d = db.session.get(Deployment, dep_id)
         assert d.status == "Failed"
         assert d.url is None
-
 
 def test_run_deploy_updates_deployment_stages(tmp_path, monkeypatch):
     app, dep_id = _make_deployment(tmp_path, monkeypatch)
@@ -195,6 +206,70 @@ def test_run_deploy_updates_deployment_stages(tmp_path, monkeypatch):
         assert d.stage == "Completed"
         assert d.status == "Running"
         assert "STAGE: Completed" in d.logs
+
+
+def test_delete_during_build_skips_k8s_apply(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+    commands = []
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        commands.append(cmd)
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+        if cmd[:2] == ["docker", "push"]:
+            with app.app_context():
+                d = db.session.get(Deployment, dep_id)
+                db.session.delete(d)
+                db.session.commit()
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    run_deploy(app, dep_id)
+
+    assert not any(c[:2] == ["kubectl", "apply"] for c in commands)
+    assert not any(c[:2] == ["kubectl", "rollout"] for c in commands)
+    with app.app_context():
+        assert db.session.get(Deployment, dep_id) is None
+
+
+def test_delete_during_rollout_cleans_up(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+    cleaned = []
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+        if cmd[:2] == ["kubectl", "rollout"]:
+            with app.app_context():
+                d = db.session.get(Deployment, dep_id)
+                db.session.delete(d)
+                db.session.commit()
+            raise RuntimeError("Command failed: kubectl rollout status")
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    monkeypatch.setattr("app.engine.delete_deployment", cleaned.append)
+    run_deploy(app, dep_id)
+
+    assert cleaned == ["u1-demo-app"]
+    with app.app_context():
+        assert db.session.get(Deployment, dep_id) is None
+
+
+def test_run_deploy_missing_id_returns(tmp_path, monkeypatch):
+    app, _ = _make_deployment(tmp_path, monkeypatch)
+    run_deploy(app, 99999)
+
+
+def test_invalid_repo_dotdot():
+    assert not validate_repo_url("https://github.com/../..")
+    assert not validate_repo_url("https://github.com/user/..")
+    assert not validate_repo_url("https://github.com/./repo")
+    assert not validate_repo_url("https://github.com/a..b/repo")
+    assert not validate_repo_url("https://github.com/user/repo..")
+    assert not validate_repo_url("https://github.com/user/.git")
+    assert validate_repo_url("https://github.com/user/my.repo")
+    assert validate_repo_url("https://github.com/user/repo.git")
 
 
 def test_run_deploy_sets_failed_stage(tmp_path, monkeypatch):

@@ -12,10 +12,12 @@ main = Blueprint("main", __name__)
 
 
 def _client_ip():
-    # Behind the Ingress (Traefik) the real client IP is in X-Forwarded-For.
+    # Behind the Ingress (Traefik) the real client IP is the last X-Forwarded-For
+    # value, because Traefik appends it after any value the client sent.
     forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+    if parts:
+        return parts[-1]
     return request.remote_addr
 
 
@@ -66,10 +68,12 @@ def register():
         if _too_many_attempts("register"):
             flash("Too many attempts. Wait one minute and try again.")
             return render_template("register.html"), 429
-        u = request.form["username"].strip()
-        p = request.form["password"]
+        u = (request.form.get("username") or "").strip()
+        p = request.form.get("password") or ""
         if len(u) < 3 or len(p) < 6:
             flash("Username min 3 chars, password min 6 chars")
+        elif len(u) > 50:
+            flash("Username must be 50 chars or less")
         elif User.query.filter_by(username=u).first():
             flash("Username already taken")
         else:
@@ -87,15 +91,17 @@ def login():
         if _too_many_attempts("login"):
             flash("Too many attempts. Wait one minute and try again.")
             return render_template("login.html"), 429
-        user = User.query.filter_by(username=request.form["username"]).first()
-        if user and user.check_password(request.form["password"]):
+        username = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+        user = User.query.filter_by(username=username).first()
+        if user and user.check_password(password):
             login_user(user)
             return redirect(url_for("main.dashboard"))
         flash("Wrong username or password")
     return render_template("login.html")
 
 
-@main.route("/logout")
+@main.route("/logout", methods=["POST"])
 @login_required
 def logout():
     logout_user()
@@ -105,17 +111,23 @@ def logout():
 @main.route("/deploy", methods=["POST"])
 @login_required
 def deploy():
-    repo = request.form["repo_url"].strip()
-    name = request.form["name"].strip().lower()
-    try:
-        port = int(request.form.get("port") or 80)
-    except ValueError:
-        port = 80
+    repo = (request.form.get("repo_url") or "").strip()
+    name = (request.form.get("name") or "").strip().lower()
+    port_text = (request.form.get("port") or "").strip()
+    port = 80
+    port_is_number = True
+    if port_text:
+        try:
+            port = int(port_text)
+        except ValueError:
+            port_is_number = False
 
     if not validate_repo_url(repo):
         flash("Invalid GitHub link. Use https://github.com/owner/repo")
     elif not validate_name(name):
         flash("Name must be 3-30 chars: lowercase letters, numbers, hyphen")
+    elif not port_is_number:
+        flash("Port must be a number between 1 and 65535")
     elif not (1 <= port <= 65535):
         flash("Port must be between 1 and 65535")
     elif Deployment.query.filter_by(name=name, user_id=current_user.id).first():
@@ -131,9 +143,19 @@ def deploy():
 @main.route("/redeploy/<int:dep_id>", methods=["POST"])
 @login_required
 def redeploy(dep_id):
-    d = Deployment.query.filter_by(id=dep_id, user_id=current_user.id).first_or_404()
-    d.status, d.stage, d.logs = "Building", "Queued", ""
+    d = Deployment.query.filter_by(
+        id=dep_id, user_id=current_user.id
+    ).first_or_404()
+
+    if d.status == "Building":
+        flash("This app is already building. Wait for it to finish.")
+        return redirect(url_for("main.dashboard"))
+
+    d.status = "Building"
+    d.stage = "Queued"
+    d.logs = ""
     d.url = None
+
     db.session.commit()
     _start(d.id)
     return redirect(url_for("main.dashboard"))

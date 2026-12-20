@@ -11,14 +11,24 @@ from .models import Deployment
 DOCKERHUB_USER = os.environ.get("DOCKERHUB_USER", "yourname")
 BASE_DOMAIN = os.environ.get("BASE_DOMAIN", "127.0.0.1.nip.io")
 NAMESPACE = "user-apps"
-REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$")
+CLUSTER_ISSUER = "letsencrypt-prod"
+REDIRECT_MIDDLEWARE = "user-apps-redirect-https@kubernetescrd"
+REPO_RE = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(\.git)?$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
 NGINX_DOCKERFILE = "FROM nginx:alpine\nCOPY . /usr/share/nginx/html\nEXPOSE 80\n"
 
 
 def validate_repo_url(url):
-    return bool(REPO_RE.match(url))
+    m = REPO_RE.match(url)
+    if not m:
+        return False
+    owner, repo = m.group(1), m.group(2)
+    if repo.endswith(".git"):
+        repo = repo[:-4]
+    if not repo:
+        return False
+    return not any(".." in part or part == "." for part in (owner, repo))
 
 
 def validate_name(name):
@@ -63,8 +73,17 @@ spec:
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
-metadata: {{name: {name}, namespace: {NAMESPACE}}}
+metadata:
+  name: {name}
+  namespace: {NAMESPACE}
+  annotations:
+    cert-manager.io/cluster-issuer: {CLUSTER_ISSUER}
+    traefik.ingress.kubernetes.io/router.middlewares: {REDIRECT_MIDDLEWARE}
 spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: [{host}]
+    secretName: {name}-tls
   rules:
   - host: {host}
     http:
@@ -72,44 +91,74 @@ spec:
       - path: /
         pathType: Prefix
         backend:
-          service: {{name: {name}, port: {{number: 80}}}}
+          service:
+            name: {name}
+            port:
+              number: 80
 """
+def _refresh_deployment(dep_id):
+    """End the current transaction and load the deployment row fresh."""
+    db.session.rollback()
+    return db.session.get(Deployment, dep_id)
 
+
+def _remove_deleted_app(k8s_name, log):
+    log.append("Deployment was deleted. Removing the Kubernetes objects.")
+    try:
+        delete_deployment(k8s_name)
+    except Exception as e:
+        log.append(f"ERROR during cleanup: {e}")
 
 
 def run_deploy(app, dep_id):
     with app.app_context():
-        d = db.session.get(Deployment, dep_id)
+        d = _refresh_deployment(dep_id)
         if d is None:
             return
 
+        name = d.name
+        k8s_name = d.k8s_name
+        repo_url = d.repo_url
+        port = d.port
+
         log, workdir = [], tempfile.mkdtemp(prefix="dh-")
         yaml_path = None
+        applied = False
+        outcome = None
 
         def set_stage(stage):
-            d.stage = stage
+            current = _refresh_deployment(dep_id)
+            if current is None:
+                raise RuntimeError("Deployment was deleted during the build.")
+
+            current.stage = stage
             log.append(f"STAGE: {stage}")
-            d.logs = "\n".join(log)
+            current.logs = "\n".join(log)
             db.session.commit()
 
         try:
             set_stage("Cloning Repository")
-            sh(["git", "clone", "--depth", "1", d.repo_url, workdir], log, timeout=120)
+            sh(
+                ["git", "clone", "--depth", "1", repo_url, workdir],
+                log,
+                timeout=120,
+            )
 
             set_stage("Preparing Build")
             df = os.path.join(workdir, "Dockerfile")
+
             if not os.path.exists(df):
                 if os.path.exists(os.path.join(workdir, "index.html")):
                     with open(df, "w") as f:
                         f.write(NGINX_DOCKERFILE)
-                    d.port = 80
+                    port = 80
                     log.append("No Dockerfile found. Using nginx for static site.")
                 else:
                     raise RuntimeError(
                         "Unsupported repo: no Dockerfile and no index.html"
                     )
 
-            image = f"{DOCKERHUB_USER}/dh-{d.k8s_name}:{int(time.time())}"
+            image = f"{DOCKERHUB_USER}/dh-{k8s_name}:{int(time.time())}"
 
             set_stage("Building Docker Image")
             sh(["docker", "build", "-t", image, workdir], log)
@@ -117,46 +166,77 @@ def run_deploy(app, dep_id):
             set_stage("Pushing Docker Image")
             sh(["docker", "push", image], log)
 
+            if _refresh_deployment(dep_id) is None:
+                log.append(
+                    "Deployment was deleted during the build. "
+                    "Skipped Kubernetes apply."
+                )
+                return
+
             yaml_path = os.path.join(
-                tempfile.gettempdir(), f"deploy-{d.name}.yaml"
+                tempfile.gettempdir(), f"deploy-{name}.yaml"
             )
+
             with open(yaml_path, "w") as f:
-                f.write(manifest(d.k8s_name, image, d.port))
+                f.write(manifest(k8s_name, image, port))
 
             set_stage("Deploying to Kubernetes")
+            applied = True
             sh(["kubectl", "apply", "-f", yaml_path], log)
 
             set_stage("Waiting for Rollout")
             sh(
                 [
-                    "kubectl", "rollout", "status",
-                    f"deployment/{d.k8s_name}",
-                    "-n", NAMESPACE, "--timeout=180s",
+                    "kubectl",
+                    "rollout",
+                    "status",
+                    f"deployment/{k8s_name}",
+                    "-n",
+                    NAMESPACE,
+                    "--timeout=180s",
                 ],
                 log,
                 timeout=240,
             )
 
-            d.status = "Running"
-            d.url = f"http://{d.k8s_name}.{BASE_DOMAIN}"
-            set_stage("Completed")
-            log.append("Deployed successfully.")
+            outcome = "Running"
 
         except Exception as e:
-            d.status = "Failed"
-            d.url = None
-            set_stage("Failed")
+            outcome = "Failed"
             log.append(f"ERROR: {e}")
 
         finally:
             if yaml_path and os.path.exists(yaml_path):
                 os.remove(yaml_path)
 
-            d.logs = "\n".join(log)
-            db.session.commit()
+            try:
+                current = _refresh_deployment(dep_id)
+
+                if current is not None:
+                    if outcome == "Running":
+                        current.port = port
+                        current.status = "Running"
+                        current.url = f"https://{k8s_name}.{BASE_DOMAIN}"
+                        current.stage = "Completed"
+                        log.append("STAGE: Completed")
+                        log.append("Deployed successfully.")
+                    else:
+                        current.status = "Failed"
+                        current.url = None
+                        current.stage = "Failed"
+                        log.append("STAGE: Failed")
+
+                    current.logs = "\n".join(log)
+                    db.session.commit()
+
+                elif applied:
+                    _remove_deleted_app(k8s_name, log)
+
+            except Exception as e:
+                db.session.rollback()
+                log.append(f"ERROR saving result: {e}")
+
             shutil.rmtree(workdir, ignore_errors=True)
-
-
 
 def delete_deployment(name):
     for kind in ("ingress", "service", "deployment"):
