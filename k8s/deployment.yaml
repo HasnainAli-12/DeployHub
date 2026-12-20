@@ -12,10 +12,16 @@ spec:
     metadata: {labels: {app: deployhub}}
     spec:
       serviceAccountName: deployhub-sa
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
       containers:
       - name: deployhub
         image: hasnainalixd/deployhub:latest
         imagePullPolicy: Always
+        securityContext:
+          privileged: false
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
         ports: [{containerPort: 5000}]
         env:
         - name: SECRET_KEY

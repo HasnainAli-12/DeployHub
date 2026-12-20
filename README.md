@@ -28,3 +28,17 @@ GitHub push -> Jenkins webhook -> test -> build image -> push to Docker Hub -> d
 ## Team workflow
 - Never commit to `main` directly. Use `feature/<name>` branches and pull requests.
 - Never commit passwords, tokens, keys or `.env` files.
+
+## Security notes
+- **Deploy only repos you trust.** DeployHub runs each repo's `Dockerfile`
+  through the Docker socket of the server (`/var/run/docker.sock`). A harmful
+  `Dockerfile` can take control of the whole server as root.
+- The app container needs the Docker socket for `docker build` and
+  `docker push`. It also reads `/home/azureuser/.docker` (read only) for the
+  Docker Hub login.
+- The pod drops all Linux capabilities, cannot gain new privileges, and uses
+  the default seccomp profile. It still runs as root, because it needs root to
+  use the Docker socket.
+- For public use, replace the Docker socket with a rootless builder (for
+  example Rootless Docker, Kaniko or BuildKit) and run the app as a non-root
+  user.
