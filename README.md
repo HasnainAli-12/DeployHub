@@ -26,6 +26,31 @@ docker compose up --build
 ## Pipeline
 GitHub push -> Jenkins webhook -> test -> build image -> push to Docker Hub -> deploy to k3s.
 
+## TLS with Let's Encrypt
+The Ingress gets a free TLS certificate from Let's Encrypt through
+cert-manager. Do this once on the cluster before the next deploy:
+
+```bash
+# 1. Install cert-manager (this also installs the CRDs)
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
+
+# 2. Wait until cert-manager is ready
+kubectl wait --for=condition=Available deployment --all -n cert-manager --timeout=300s
+```
+
+The Jenkins pipeline runs `kubectl apply -f k8s/`. That creates the
+`letsencrypt-prod` ClusterIssuer (`k8s/cluster-issuer.yaml`) and the Ingress
+with a TLS block. cert-manager then gets the certificate and stores it in the
+`deployhub-tls` secret. Check the status:
+
+```bash
+kubectl get certificate -n deployhub
+```
+
+Wait until `READY` is `True`. The app is then at
+`https://deployhub.52.184.34.58.nip.io`. Let's Encrypt uses HTTP-01
+validation, so the host name must reach the VM on port 80 from the Internet.
+
 ## Team workflow
 - Never commit to `main` directly. Use `feature/<name>` branches and pull requests.
 - Never commit passwords, tokens, keys or `.env` files.
@@ -46,6 +71,6 @@ GitHub push -> Jenkins webhook -> test -> build image -> push to Docker Hub -> d
 - `SECRET_KEY` is required. The app stops at startup when it is not set. Use
   a long random value in production.
 - Session cookies use `HttpOnly` and `SameSite=Lax`. `SESSION_COOKIE_SECURE`
-  is on by default, so cookies go only over HTTPS. Set
-  `SESSION_COOKIE_SECURE=false` only for plain HTTP. Docker Compose does this
-  for local use, and `k8s/deployment.yaml` does it until the Ingress has TLS.
+  is on by default, so cookies go only over HTTPS. The deployed app uses TLS,
+  so `k8s/deployment.yaml` sets it to `true`. Docker Compose sets it to
+  `false` only because local Compose serves plain HTTP.

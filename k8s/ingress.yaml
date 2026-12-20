@@ -1,7 +1,15 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
-metadata: {name: deployhub, namespace: deployhub}
+metadata:
+  name: deployhub
+  namespace: deployhub
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: [deployhub.52.184.34.58.nip.io]
+    secretName: deployhub-tls
   rules:
   - host: deployhub.52.184.34.58.nip.io
     http:
@@ -9,4 +17,7 @@ spec:
       - path: /
         pathType: Prefix
         backend:
-          service: {name: deployhub, port: {number: 80}}
+          service:
+            name: deployhub
+            port:
+              number: 80
