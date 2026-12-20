@@ -242,7 +242,8 @@ The `k8s/` directory contains manifests for the DeployHub platform:
 ### 1️⃣ Install prerequisites
 
 The deployment instructions assume k3s and Traefik are already available.
-Install cert-manager:
+The Jenkins pipeline installs cert-manager when the cluster does not have it.
+For a manual deploy, install cert-manager first:
 
 ```bash
 kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
@@ -336,8 +337,9 @@ The included `Jenkinsfile` runs this pipeline:
 | 2 | 🧪 Run pytest in a Python container |
 | 3 | 📦 Build images tagged with the Jenkins build number and `latest` |
 | 4 | ⬆️ Push both tags to Docker Hub |
-| 5 | ☸️ Apply `k8s/` manifests and update the DeployHub image |
-| 6 | ✅ Wait for the Kubernetes rollout |
+| 5 | 🔐 Install cert-manager if it is missing, then wait for it |
+| 6 | ☸️ Apply `k8s/` manifests and update the DeployHub image |
+| 7 | ✅ Wait for the Kubernetes rollout |
 
 Before running it, configure:
 
@@ -438,6 +440,24 @@ without it outside test mode.
 ```bash
 export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 ```
+
+### 🔐 ClusterIssuer is not found
+
+The pipeline stops at `kubectl apply -f k8s/` with an error like
+`no matches for kind "ClusterIssuer" in version "cert-manager.io/v1"` when
+cert-manager is not installed on the cluster.
+
+The Jenkins pipeline installs cert-manager automatically when the
+`clusterissuers.cert-manager.io` CRD is missing, then waits for the cert-manager
+Deployments to be ready. If the Jenkins kubeconfig cannot create cluster-wide
+resources, run this on the server once:
+
+```bash
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
+kubectl wait --for=condition=Available deployment --all -n cert-manager --timeout=300s
+```
+
+Then run the Jenkins job again.
 
 ### 🐳 Docker build or push fails
 
