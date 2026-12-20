@@ -1,5 +1,4 @@
-{% extends "base.html" %}
-{% block content %}
+{% extends "base.html" %} {% block content %}
 
 <div class="page-header">
   <div>
@@ -24,7 +23,11 @@
 
     <div class="input-group">
       <label>GitHub Repository URL</label>
-      <input name="repo_url" placeholder="https://github.com/owner/repo" required />
+      <input
+        name="repo_url"
+        placeholder="https://github.com/owner/repo"
+        required
+      />
     </div>
 
     <div class="input-group">
@@ -65,6 +68,7 @@
           <th>APPLICATION</th>
           <th>REPOSITORY</th>
           <th>STATUS</th>
+          <th>DEPLOYMENT PROGRESS</th>
           <th>LIVE URL</th>
           <th>ACTIONS</th>
         </tr>
@@ -88,10 +92,23 @@
               {{ d.status }}
             </span>
           </td>
+          <td>
+            <div class="deployment-progress" data-deployment-id="{{ d.id }}">
+              <strong class="deployment-stage">{{ d.stage }}</strong>
 
+              <div class="progress-track">
+                <div class="progress-fill"></div>
+              </div>
+            </div>
+          </td>
           <td>
             {% if d.url %}
-            <a class="live-link" href="{{ d.url }}" target="_blank" rel="noopener noreferrer">
+            <a
+              class="live-link"
+              href="{{ d.url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Open Site ↗
             </a>
             {% else %}
@@ -102,9 +119,19 @@
           <td>
             <div class="action-links">
               <a href="/logs/{{ d.id }}" class="action-link logs-link">Logs</a>
-              <form method="post" action="/redeploy/{{ d.id }}" class="inline-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-                <button type="submit" class="action-link redeploy-link">Redeploy</button>
+              <form
+                method="post"
+                action="/redeploy/{{ d.id }}"
+                class="inline-form"
+              >
+                <input
+                  type="hidden"
+                  name="csrf_token"
+                  value="{{ csrf_token() }}"
+                />
+                <button type="submit" class="action-link redeploy-link">
+                  Redeploy
+                </button>
               </form>
               <form
                 method="post"
@@ -112,8 +139,14 @@
                 class="inline-form"
                 onsubmit="return confirm('Delete?');"
               >
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-                <button type="submit" class="action-link delete-link">Delete</button>
+                <input
+                  type="hidden"
+                  name="csrf_token"
+                  value="{{ csrf_token() }}"
+                />
+                <button type="submit" class="action-link delete-link">
+                  Delete
+                </button>
               </form>
             </div>
           </td>
@@ -125,21 +158,84 @@
 </section>
 
 <script>
-  var table = document.getElementById('deployments');
+  const progressUrl = "{{ url_for('main.deployment_progress') }}";
 
-  if (table && table.dataset.building === 'yes') {
-    setInterval(function () {
-      var typing = Array.from(
-        document.querySelectorAll('form input:not([type="hidden"])'),
-      ).some(function (i) {
-        return i.value.trim() !== '' || i === document.activeElement;
+  async function updateDeploymentProgress() {
+    const cards = document.querySelectorAll(".deployment-progress");
+
+    if (!cards.length) return;
+
+    try {
+      const response = await fetch(progressUrl);
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      data.deployments.forEach(function (deployment) {
+        const progressElement = document.querySelector(
+          '.deployment-progress[data-deployment-id="' + deployment.id + '"]',
+        );
+
+        if (!progressElement) return;
+
+        progressElement.querySelector(".deployment-stage").textContent =
+          deployment.stage;
+
+        const fill = progressElement.querySelector(".progress-fill");
+
+        const stages = [
+          "Queued",
+          "Cloning Repository",
+          "Preparing Build",
+          "Building Docker Image",
+          "Pushing Docker Image",
+          "Deploying to Kubernetes",
+          "Waiting for Rollout",
+          "Completed",
+        ];
+
+        let progress = 0;
+
+        if (deployment.stage === "Failed") {
+          progress = 0;
+        } else {
+          const index = stages.indexOf(deployment.stage);
+          progress = index < 0 ? 0 : (index / 7) * 100;
+        }
+
+        fill.style.width = progress + "%";
+
+        const row = progressElement.closest("tr");
+        const statusBadge = row.querySelector(".status-badge");
+
+        if (statusBadge) {
+          statusBadge.lastChild.textContent = " " + deployment.status;
+        }
+
+        const liveCell = row.querySelector(".live-link, .muted-text");
+
+        if (deployment.url) {
+          if (liveCell && liveCell.classList.contains("live-link")) {
+            liveCell.href = deployment.url;
+          } else if (liveCell) {
+            const link = document.createElement("a");
+            link.className = "live-link";
+            link.href = deployment.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "Open Site ↗";
+            liveCell.replaceWith(link);
+          }
+        }
       });
-
-      if (!typing) {
-        location.reload();
-      }
-    }, 5000);
+    } catch (error) {
+      console.error("Unable to update deployment progress:", error);
+    }
   }
+
+  updateDeploymentProgress();
+  setInterval(updateDeploymentProgress, 3000);
 </script>
 
 {% endblock %}
