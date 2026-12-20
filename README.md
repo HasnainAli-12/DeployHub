@@ -51,6 +51,20 @@ Wait until `READY` is `True`. The app is then at
 `https://deployhub.52.184.34.58.nip.io`. Let's Encrypt uses HTTP-01
 validation, so the host name must reach the VM on port 80 from the Internet.
 
+### Redirect HTTP to HTTPS
+The session cookie has the `Secure` flag, so a login over plain HTTP does not
+work. `k8s/middleware.yaml` defines a Traefik `Middleware` named
+`redirect-https` in the `deployhub` namespace. It sends a permanent redirect
+from `http://` to `https://`. The Ingress attaches it with this annotation:
+
+```yaml
+traefik.ingress.kubernetes.io/router.middlewares: deployhub-redirect-https@kubernetescrd
+```
+
+k3s ships Traefik v3, which provides the `traefik.io/v1alpha1` Middleware
+type. The middleware applies only to the DeployHub host. User app Ingresses
+and the cert-manager HTTP-01 challenge are not redirected.
+
 ## Team workflow
 - Never commit to `main` directly. Use `feature/<name>` branches and pull requests.
 - Never commit passwords, tokens, keys or `.env` files.
