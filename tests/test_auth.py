@@ -149,3 +149,66 @@ def test_same_name_allowed_for_different_users(client, monkeypatch):
         assert "You already have an app with this name" in page
         client.get("/logout")
     assert len(started) == 2
+
+
+def test_deployment_progress_requires_login(client):
+    response = client.get("/deployment-progress")
+    assert response.status_code == 302
+
+
+def test_deployment_progress_only_returns_current_users_deployments(client):
+    from app.models import Deployment, User
+
+    app = client.application
+
+    with app.app_context():
+        user1 = User(username="user1")
+        user1.set_password("secret123")
+
+        user2 = User(username="user2")
+        user2.set_password("secret123")
+
+        db.session.add_all([user1, user2])
+        db.session.flush()
+
+        own_deployment = Deployment(
+            user_id=user1.id,
+            name="my-app",
+            repo_url="https://github.com/a/b",
+            status="Building",
+            stage="Building Docker Image",
+        )
+
+        other_deployment = Deployment(
+            user_id=user2.id,
+            name="other-app",
+            repo_url="https://github.com/c/d",
+            status="Running",
+            stage="Completed",
+            url="https://other-app.example.com",
+        )
+
+        db.session.add_all([own_deployment, other_deployment])
+        db.session.commit()
+
+        own_id = own_deployment.id
+
+    response = client.post(
+        "/login",
+        data={"username": "user1", "password": "secret123"},
+    )
+    assert response.status_code == 302
+
+    response = client.get("/deployment-progress")
+
+    assert response.status_code == 200
+
+    data = response.get_json()
+    assert len(data["deployments"]) == 1
+
+    deployment = data["deployments"][0]
+
+    assert deployment["id"] == own_id
+    assert deployment["status"] == "Building"
+    assert deployment["stage"] == "Building Docker Image"
+    assert deployment["url"] is None
