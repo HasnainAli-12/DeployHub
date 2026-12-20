@@ -1,4 +1,8 @@
-from app.engine import manifest, validate_name, validate_repo_url
+import os
+
+from app import create_app, db
+from app.engine import BASE_DOMAIN, manifest, run_deploy, validate_name, validate_repo_url
+from app.models import Deployment, User
 
 
 def test_valid_repo():
@@ -28,3 +32,79 @@ def test_invalid_name_short():
 def test_manifest_contains_host_and_image():
     y = manifest("demo", "user/dh-demo:1", 80)
     assert "demo." in y and "user/dh-demo:1" in y
+
+
+def _make_deployment(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app({"TESTING": True})
+    with app.app_context():
+        u = User(username="ali")
+        u.set_password("secret123")
+        db.session.add(u)
+        db.session.flush()
+        d = Deployment(
+            user_id=u.id,
+            name="demo-app",
+            repo_url="https://github.com/a/b",
+            port=80,
+        )
+        db.session.add(d)
+        db.session.commit()
+        return app, d.id
+
+
+def test_run_deploy_waits_for_rollout(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+    commands = []
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        commands.append(cmd)
+        log.append("$ " + " ".join(cmd))
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    run_deploy(app, dep_id)
+
+    with app.app_context():
+        d = db.session.get(Deployment, dep_id)
+        assert d.status == "Running"
+        assert d.url == f"http://demo-app.{BASE_DOMAIN}"
+
+    apply_index = next(
+        i for i, c in enumerate(commands) if c[:2] == ["kubectl", "apply"]
+    )
+    rollout_index = next(
+        i for i, c in enumerate(commands) if c[:2] == ["kubectl", "rollout"]
+    )
+    assert rollout_index == apply_index + 1
+    assert commands[rollout_index] == [
+        "kubectl",
+        "rollout",
+        "status",
+        "deployment/demo-app",
+        "-n",
+        "user-apps",
+        "--timeout=180s",
+    ]
+
+
+def test_run_deploy_fails_when_rollout_fails(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+        if cmd[:2] == ["kubectl", "rollout"]:
+            raise RuntimeError("Command failed: kubectl rollout status")
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    run_deploy(app, dep_id)
+
+    with app.app_context():
+        d = db.session.get(Deployment, dep_id)
+        assert d.status == "Failed"
+        assert d.url is None
+        assert "ERROR" in d.logs

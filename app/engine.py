@@ -100,6 +100,14 @@ def run_deploy(app, dep_id):
             with open(yaml_path, "w") as f:
                 f.write(manifest(d.name, image, d.port))
             sh(["kubectl", "apply", "-f", yaml_path], log)
+            sh(
+                [
+                    "kubectl", "rollout", "status", f"deployment/{d.name}",
+                    "-n", NAMESPACE, "--timeout=180s",
+                ],
+                log,
+                timeout=240,
+            )
             os.remove(yaml_path)
 
             d.status, d.url = "Running", f"http://{d.name}.{BASE_DOMAIN}"
