@@ -2,7 +2,7 @@
 
 # 🚀 DeployHub
 
-<img src="banner.png" alt="DeployHub banner: Build, Deploy, Scale" width="100%" />
+<img src="app/static/banner.png" alt="DeployHub banner: Build, Deploy, Scale" width="100%" />
 
 ### From GitHub repository to a live Kubernetes app — with just a few clicks.
 

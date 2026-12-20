@@ -1,7 +1,16 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %} {% from "_icons.html" import icon %} {% block content
+%} {% set logs_text = d.logs or '' %} {% set total_lines =
+d.logs.splitlines() | length if d.logs else 0 %} {% set step_defs = [
+  ('Clone', 'docker build' in logs_text or 'No Dockerfile' in logs_text),
+  ('Build', 'docker push' in logs_text),
+  ('Push', 'kubectl apply' in logs_text),
+  ('Deploy', 'kubectl rollout' in logs_text),
+  ('Live', d.status == 'Running' or 'Deployed successfully' in logs_text),
+] %} {%
+set ns = namespace(marked=false) %}
 
 <div class="logs-page">
-  <a href="/" class="back-link">← Back to dashboard</a>
+  <a href="/" class="back-link">{{ icon('arrow-left') }} Back to dashboard</a>
 
   <div class="page-header logs-header-row">
     <div>
@@ -18,6 +27,23 @@
     </span>
   </div>
 
+  <ol class="steps" aria-label="Deployment steps">
+    {% for label, started in step_defs %} {% if d.status == 'Running' %} {% set
+    state = 'done' %} {% elif started %} {% set state = 'done' %} {% elif not
+    ns.marked and d.status == 'Failed' %} {% set state = 'failed' %} {% set
+    ns.marked = true %} {% elif not ns.marked and d.status == 'Building' %} {%
+    set state = 'active' %} {% set ns.marked = true %} {% else %} {% set state
+    = 'pending' %} {% endif %}
+    <li class="step step-{{ state }}">
+      <span class="step-dot">
+        {% if state == 'done' %}{{ icon('check') }}{% elif state == 'failed'
+        %}{{ icon('alert') }}{% endif %}
+      </span>
+      <span class="step-label">{{ label }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+
   <section class="terminal-card" aria-label="Deployment logs">
     <div class="terminal-bar">
       <div class="terminal-dots" aria-hidden="true">
@@ -25,7 +51,7 @@
       </div>
       <strong class="terminal-name">{{ d.name }} — Deployment logs</strong>
       <button type="button" class="terminal-copy" id="copy-logs">
-        Copy logs
+        {{ icon('copy') }} <span>Copy logs</span>
       </button>
     </div>
 
@@ -35,19 +61,47 @@
     </div>
 
     {% if d.logs %}
-    <pre class="terminal-body" id="log-output">{% for line in d.logs.splitlines() %}<span class="log-line{% if line.startswith('$ ') %} log-cmd{% elif 'ERROR' in line %} log-err{% endif %}">{{ line if line else ' ' }}</span>{% endfor %}</pre>
+    <pre class="terminal-body" id="log-output">{% for line in d.logs.splitlines() %}<span class="log-line{% if line.startswith('$ ') %} log-cmd{% elif 'ERROR' in line %} log-err{% endif %}" data-num="{{ loop.index }}">{{ line if line else ' ' }}</span>{% endfor %}</pre>
     {% else %}
     <div class="terminal-empty">No logs yet.</div>
     {% endif %}
   </section>
 
+  <div class="logs-toolbar">
+    <label class="search-box">
+      {{ icon('search') }}
+      <input
+        type="search"
+        id="log-search"
+        placeholder="Search logs"
+        aria-label="Search logs"
+        autocomplete="off"
+      />
+    </label>
+    <label class="filter-check">
+      <input type="checkbox" id="log-errors-only" />
+      Errors only
+    </label>
+    <span class="log-count" id="log-count">
+      {{ total_lines }} line{{ '' if total_lines == 1 else 's' }}
+    </span>
+  </div>
+
   <div class="logs-actions">
     {% if d.status != 'Building' %}
-    <form method="post" action="/redeploy/{{ d.id }}" class="inline-form">
+    <form
+      method="post"
+      action="/redeploy/{{ d.id }}"
+      class="inline-form js-loading-form"
+    >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <button type="submit" class="primary-button">
-        <span aria-hidden="true">↗</span>
-        Redeploy
+      <button
+        type="submit"
+        class="primary-button"
+        data-loading-text="Redeploying…"
+      >
+        {{ icon('refresh') }}
+        <span class="btn-label">Redeploy</span>
       </button>
     </form>
     {% else %}
@@ -62,19 +116,55 @@
   (function () {
     var copy = document.getElementById("copy-logs");
     var out = document.getElementById("log-output");
+    var lines = Array.from(document.querySelectorAll(".log-line"));
+    var search = document.getElementById("log-search");
+    var errorsOnly = document.getElementById("log-errors-only");
+    var count = document.getElementById("log-count");
 
     if (copy && out) {
       copy.addEventListener("click", function () {
-        var text = out.innerText;
+        var text = lines
+          .map(function (line) {
+            return line.textContent;
+          })
+          .join("\n");
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(function () {
-            copy.textContent = "Copied";
+            copy.innerHTML = "Copied";
             setTimeout(function () {
-              copy.textContent = "Copy logs";
-            }, 1500);
+              window.location.reload();
+            }, 1200);
           });
         }
       });
+    }
+
+    function applyFilter() {
+      if (!search || !errorsOnly) return;
+      var query = (search.value || "").toLowerCase();
+      var onlyErrors = errorsOnly.checked;
+      var visible = 0;
+
+      lines.forEach(function (line) {
+        var matchesText =
+          !query || line.textContent.toLowerCase().indexOf(query) !== -1;
+        var matchesType = !onlyErrors || line.classList.contains("log-err");
+        var show = matchesText && matchesType;
+        line.hidden = !show;
+        if (show) visible++;
+      });
+
+      if (count) {
+        count.textContent =
+          query || onlyErrors
+            ? visible + " of " + lines.length + " lines"
+            : lines.length + " lines";
+      }
+    }
+
+    if (search && errorsOnly) {
+      search.addEventListener("input", applyFilter);
+      errorsOnly.addEventListener("change", applyFilter);
     }
 
     if ({{ 'true' if d.status == 'Building' else 'false' }}) {

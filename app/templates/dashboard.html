@@ -1,6 +1,13 @@
-{% extends "base.html" %} {% block content %} {% set building = deployments |
+{% extends "base.html" %} {% from "_icons.html" import icon %} {% block content
+%} {% set total = deployments | length %} {% set building = deployments |
 selectattr('status', 'equalto', 'Building') | list | length %} {% set failed =
-deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
+deployments | selectattr('status', 'equalto', 'Failed') | list | length %} {%
+set running = deployments | selectattr('status', 'equalto', 'Running') | list |
+length %} {% set running_pct = (running * 100 // total) if total else 0 %} {%
+set issue_pct = ((building + failed) * 100 // total) if total else 0 %} {% set
+stage_list = ['Queued', 'Cloning Repository', 'Preparing Build', 'Building
+Docker Image', 'Pushing Docker Image', 'Deploying to Kubernetes', 'Waiting for
+Rollout', 'Completed'] %}
 
 <div class="page-header">
   <div>
@@ -8,37 +15,54 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
     <h1>Hi, {{ current_user.username }}</h1>
     <p>Manage and monitor your application deployments.</p>
   </div>
-  <div class="header-icon" aria-hidden="true">☁</div>
+  <div class="header-icon" aria-hidden="true">{{ icon('cloud') }}</div>
 </div>
 
 <section class="summary-grid" aria-label="Deployment summary">
   <div class="summary-card">
-    <span class="summary-label">Total apps</span>
-    <strong class="summary-value">{{ deployments | length }}</strong>
+    <div class="summary-top">
+      <span class="summary-icon icon-violet">{{ icon('package') }}</span>
+      <span class="summary-label">Total apps</span>
+    </div>
+    <strong class="summary-value">{{ total }}</strong>
+    <div class="summary-bar" aria-hidden="true">
+      <span style="width: {{ 100 if total else 0 }}%"></span>
+    </div>
   </div>
+
   <div class="summary-card summary-running">
-    <span class="summary-label">Running</span>
-    <strong class="summary-value"
-      >{{ deployments | selectattr('status', 'equalto', 'Running') | list |
-      length }}</strong
-    >
+    <div class="summary-top">
+      <span class="summary-icon icon-green">{{ icon('activity') }}</span>
+      <span class="summary-label">Running</span>
+    </div>
+    <strong class="summary-value" id="stat-running">{{ running }}</strong>
+    <div class="summary-bar" aria-hidden="true">
+      <span id="bar-running" style="width: {{ running_pct }}%"></span>
+    </div>
   </div>
+
   <div class="summary-card summary-failed">
-    <span class="summary-label">Building or failed</span>
-    <strong class="summary-value">{{ building + failed }}</strong>
+    <div class="summary-top">
+      <span class="summary-icon icon-amber">{{ icon('alert') }}</span>
+      <span class="summary-label">Building or failed</span>
+    </div>
+    <strong class="summary-value" id="stat-issues">{{ building + failed }}</strong>
+    <div class="summary-bar" aria-hidden="true">
+      <span id="bar-issues" style="width: {{ issue_pct }}%"></span>
+    </div>
   </div>
 </section>
 
-<section class="card deploy-section">
+<section class="card deploy-section" id="deploy-form">
   <div class="section-heading">
     <div>
       <h2>Deploy a new app</h2>
       <p>Connect your GitHub repository and launch your application.</p>
     </div>
-    <span class="section-icon" aria-hidden="true">＋</span>
+    <span class="section-icon" aria-hidden="true">{{ icon('plus') }}</span>
   </div>
 
-  <form method="post" action="/deploy" class="deploy-form">
+  <form method="post" action="/deploy" class="deploy-form js-loading-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
     <div class="input-group">
@@ -81,9 +105,13 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
     </div>
 
     <div class="deploy-button-wrapper">
-      <button type="submit" class="primary-button">
-        <span aria-hidden="true">↗</span>
-        Deploy application
+      <button
+        type="submit"
+        class="primary-button"
+        data-loading-text="Deploying…"
+      >
+        {{ icon('rocket') }}
+        <span class="btn-label">Deploy application</span>
       </button>
     </div>
 
@@ -101,9 +129,8 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
       <p>View and manage your deployed applications.</p>
     </div>
     <span class="deployment-label"
-      >{{ deployments | length }} app{{ '' if deployments | length == 1 else 's'
-      }}
-    </span>
+      >{{ total }} app{{ '' if total == 1 else 's' }}</span
+    >
   </div>
 
   {% if deployments %}
@@ -124,7 +151,7 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
     {% for d in deployments %}
     <article class="deploy-row">
       <div class="cell-app">
-        <span class="app-icon" aria-hidden="true">D</span>
+        <span class="app-icon">{{ icon('package') }}</span>
         <strong>{{ d.name }}</strong>
       </div>
 
@@ -143,14 +170,22 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
           <span class="status-dot"></span>{{ d.status }}
         </span>
       </div>
+
       <div class="cell-progress" data-label="Progress">
-        <div class="deployment-progress" data-deployment-id="{{ d.id }}">
+        {% set idx = stage_list.index(d.stage) if d.stage in stage_list else 0
+        %} {% set pct = 100 if d.stage == 'Failed' else (idx * 100 // 7) %}
+        <div
+          class="deployment-progress"
+          data-deployment-id="{{ d.id }}"
+          data-stage="{{ d.stage }}"
+        >
           <strong class="deployment-stage">{{ d.stage }}</strong>
           <div class="progress-track">
-            <div class="progress-fill"></div>
+            <div class="progress-fill" style="width: {{ pct }}%"></div>
           </div>
         </div>
       </div>
+
       <div class="cell-url" data-label="Live URL">
         {% if d.url %}
         <a
@@ -158,7 +193,7 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
           href="{{ d.url }}"
           target="_blank"
           rel="noopener noreferrer"
-          >Open site ↗</a
+          >Open site {{ icon('external') }}</a
         >
         {% else %}
         <span class="muted-text">Not available</span>
@@ -166,23 +201,43 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
       </div>
 
       <div class="cell-actions" data-label="Actions">
-        <a href="/logs/{{ d.id }}" class="action-link logs-link">Logs</a>
+        <a href="/logs/{{ d.id }}" class="action-link logs-link">
+          {{ icon('terminal') }}<span>Logs</span>
+        </a>
 
-        <form method="post" action="/redeploy/{{ d.id }}" class="inline-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit" class="action-link redeploy-link">
-            Redeploy
+        <form
+          method="post"
+          action="/redeploy/{{ d.id }}"
+          class="inline-form js-loading-form"
+        >
+          <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+          />
+          <button
+            type="submit"
+            class="action-link redeploy-link"
+            data-loading-text="Redeploying…"
+          >
+            {{ icon('refresh') }}<span class="btn-label">Redeploy</span>
           </button>
         </form>
 
         <form
           method="post"
           action="/delete/{{ d.id }}"
-          class="inline-form"
-          onsubmit="return confirm('Delete this app?');"
+          class="inline-form js-delete-form"
+          data-name="{{ d.name }}"
         >
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit" class="action-link delete-link">Delete</button>
+          <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}"
+          />
+          <button type="submit" class="action-link delete-link">
+            {{ icon('trash') }}<span>Delete</span>
+          </button>
         </form>
       </div>
     </article>
@@ -190,104 +245,156 @@ deployments | selectattr('status', 'equalto', 'Failed') | list | length %}
   </div>
   {% else %}
   <div class="empty-state">
-    <div class="empty-icon" aria-hidden="true">◎</div>
+    <div class="empty-icon" aria-hidden="true">{{ icon('rocket') }}</div>
     <h3>No apps yet</h3>
-    <p>
-      Deploy your first site above. Your apps and their live links will show up
-      here.
+    <p>Deploy your first site above. Your apps and their live links will show up here.</p>
+    <p class="empty-hint">
+      Use a public repo like <code>https://github.com/owner/repo</code>
     </p>
   </div>
   {% endif %}
 
   <p class="refresh-note" id="refresh-note" hidden>
-    This page refreshes every 5 seconds while an app is building.
+    Progress updates automatically while an app builds.
   </p>
 </section>
 
 <script>
-  const progressUrl = "{{ url_for('main.deployment_progress') }}";
+  (function () {
+    var progressUrl = "{{ url_for('main.deployment_progress') }}";
+    var list = document.getElementById("deployments");
+    var note = document.getElementById("refresh-note");
+    if (!list || list.dataset.building !== "yes") return;
 
-  async function updateDeploymentProgress() {
-    const cards = document.querySelectorAll(".deployment-progress");
+    var stages = [
+      "Queued",
+      "Cloning Repository",
+      "Preparing Build",
+      "Building Docker Image",
+      "Pushing Docker Image",
+      "Deploying to Kubernetes",
+      "Waiting for Rollout",
+      "Completed",
+    ];
+    var LIVE_SVG =
+      '<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
 
-    if (!cards.length) return;
+    function showNote(text) {
+      if (!note) return;
+      if (text) {
+        note.textContent = text;
+        note.hidden = false;
+      } else {
+        note.hidden = true;
+      }
+    }
 
-    try {
-      const response = await fetch(progressUrl);
+    function stagePercent(stage) {
+      if (stage === "Failed") return 100;
+      var index = stages.indexOf(stage);
+      return index < 0 ? 0 : (index / 7) * 100;
+    }
 
-      if (!response.ok) return;
+    function updateSummary(deployments) {
+      var total = deployments.length;
+      var running = deployments.filter(function (d) {
+        return d.status === "Running";
+      }).length;
+      var issues = deployments.filter(function (d) {
+        return d.status === "Building" || d.status === "Failed";
+      }).length;
+      var runningValue = document.getElementById("stat-running");
+      var issuesValue = document.getElementById("stat-issues");
+      var runningBar = document.getElementById("bar-running");
+      var issuesBar = document.getElementById("bar-issues");
 
-      const data = await response.json();
+      if (runningValue) runningValue.textContent = running;
+      if (issuesValue) issuesValue.textContent = issues;
+      if (runningBar) {
+        runningBar.style.width = (total ? (running * 100) / total : 0) + "%";
+      }
+      if (issuesBar) {
+        issuesBar.style.width = (total ? (issues * 100) / total : 0) + "%";
+      }
+    }
 
-      data.deployments.forEach(function (deployment) {
-        const progressElement = document.querySelector(
+    function updateRows(deployments) {
+      deployments.forEach(function (deployment) {
+        var progress = document.querySelector(
           '.deployment-progress[data-deployment-id="' + deployment.id + '"]',
         );
+        if (!progress) return;
 
-        if (!progressElement) return;
+        progress.dataset.stage = deployment.stage;
+        var stageEl = progress.querySelector(".deployment-stage");
+        if (stageEl) stageEl.textContent = deployment.stage;
+        var fill = progress.querySelector(".progress-fill");
+        if (fill) fill.style.width = stagePercent(deployment.stage) + "%";
 
-        progressElement.querySelector(".deployment-stage").textContent =
-          deployment.stage;
-
-        const fill = progressElement.querySelector(".progress-fill");
-
-        const stages = [
-          "Queued",
-          "Cloning Repository",
-          "Preparing Build",
-          "Building Docker Image",
-          "Pushing Docker Image",
-          "Deploying to Kubernetes",
-          "Waiting for Rollout",
-          "Completed",
-        ];
-
-        let progress = 0;
-
-        if (deployment.stage !== "Failed") {
-          const index = stages.indexOf(deployment.stage);
-          progress = index < 0 ? 0 : (index / 7) * 100;
-        }
-
-        fill.style.width = progress + "%";
-
-        const row = progressElement.closest(".deploy-row");
+        var row = progress.closest(".deploy-row");
         if (!row) return;
 
-        const statusBadge = row.querySelector(".status-badge");
-
-        if (statusBadge) {
-          statusBadge.className =
+        var badge = row.querySelector(".status-badge");
+        if (badge) {
+          badge.className =
             "status-badge status-" + deployment.status.toLowerCase();
-          statusBadge.innerHTML =
-            '<span class="status-dot"></span>' + deployment.status;
+          badge.textContent = "";
+          var dot = document.createElement("span");
+          dot.className = "status-dot";
+          badge.appendChild(dot);
+          badge.appendChild(document.createTextNode(deployment.status));
         }
 
-        const liveCell = row.querySelector(".cell-url");
-        const liveLink = liveCell.querySelector(".live-link");
-
-        if (deployment.url) {
-          if (liveLink) {
-            liveLink.href = deployment.url;
-          } else {
-            liveCell.innerHTML = "";
-            const link = document.createElement("a");
-            link.className = "live-link";
-            link.href = deployment.url;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            link.textContent = "Open site ↗";
-            liveCell.appendChild(link);
+        var liveCell = row.querySelector(".cell-url");
+        if (liveCell) {
+          var link = liveCell.querySelector(".live-link");
+          if (deployment.url) {
+            if (link) {
+              link.href = deployment.url;
+            } else {
+              liveCell.innerHTML = "";
+              var newLink = document.createElement("a");
+              newLink.className = "live-link";
+              newLink.href = deployment.url;
+              newLink.target = "_blank";
+              newLink.rel = "noopener noreferrer";
+              newLink.innerHTML = "Open site " + LIVE_SVG;
+              liveCell.appendChild(newLink);
+            }
+          } else if (link) {
+            liveCell.innerHTML = '<span class="muted-text">Not available</span>';
           }
         }
       });
-    } catch (error) {
-      console.error("Unable to update deployment progress:", error);
     }
-  }
 
-  updateDeploymentProgress();
-  setInterval(updateDeploymentProgress, 3000);
+    async function refreshProgress() {
+      try {
+        var response = await fetch(progressUrl);
+        if (!response.ok) return;
+        var data = await response.json();
+
+        updateRows(data.deployments);
+        updateSummary(data.deployments);
+
+        var stillBuilding = data.deployments.some(function (d) {
+          return d.status === "Building";
+        });
+        list.dataset.building = stillBuilding ? "yes" : "no";
+
+        if (!stillBuilding) {
+          clearInterval(timer);
+          showNote("");
+        }
+      } catch (error) {
+        console.error("Unable to update deployment progress:", error);
+      }
+    }
+
+    showNote("Progress updates automatically while an app builds.");
+    refreshProgress();
+    var timer = setInterval(refreshProgress, 3000);
+  })();
 </script>
 
 {% endblock %}

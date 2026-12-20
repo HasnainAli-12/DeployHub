@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DeployHub Lite</title>
     <link
+      rel="icon"
+      type="image/svg+xml"
+      href="{{ url_for('static', filename='favicon.svg') }}"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
       rel="stylesheet"
       href="{{ url_for('static', filename='style.css') }}"
     />
@@ -23,107 +34,253 @@
     </script>
   </head>
 
-  {% set is_auth = request.path in ['/login', '/register'] %}
+  {% from "_icons.html" import icon %} {% set is_auth = request.path in
+  ['/login', '/register'] %}
   <body class="{% if is_auth %}auth-page{% endif %}">
-    {% if not is_auth %}
-    <header class="navbar">
-      <a class="nav-brand" href="/">
-        <span class="nav-logo" aria-hidden="true">D</span>
-        <span class="nav-title">
-          DeployHub
-          <span class="brand-tag">LITE</span>
-        </span>
-      </a>
+    {% if is_auth %}
+    <main class="auth-main">
+      {% else %}
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="side-brand" href="/">
+            <span class="logo-mark">{{ icon('deploy') }}</span>
+            <span class="side-brand-text"
+              >DeployHub <span class="brand-tag">LITE</span></span
+            >
+          </a>
 
-      {% if current_user.is_authenticated %}
-      <div class="nav-right">
-        <span class="nav-user">{{ current_user.username }}</span>
-        <form method="post" action="/logout" class="logout-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit" class="logout-button">
-            Logout <span aria-hidden="true">↗</span>
+          {% if current_user.is_authenticated %}
+          <nav class="side-nav" aria-label="Main">
+            <a
+              href="/"
+              class="side-link{% if request.path == '/' %} active{% endif %}"
+            >
+              {{ icon('dashboard') }}
+              <span>Dashboard</span>
+            </a>
+            <a href="/#deploy-form" class="side-link">
+              {{ icon('plus') }}
+              <span>New app</span>
+            </a>
+          </nav>
+
+          <div class="side-foot">
+            <div class="side-user">
+              <span class="avatar" aria-hidden="true"
+                >{{ current_user.username[0] | upper }}</span
+              >
+              <span class="side-username">{{ current_user.username }}</span>
+            </div>
+            <form method="post" action="/logout" class="logout-form">
+              <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ csrf_token() }}"
+              />
+              <button type="submit" class="logout-button">
+                {{ icon('logout') }}
+                <span>Logout</span>
+              </button>
+            </form>
+          </div>
+          {% endif %}
+        </aside>
+
+        <div class="app-body">
+          <main class="content">
+            {% with messages = get_flashed_messages() %} {% if messages %}
+            <div class="toast-stack" id="toast-stack">
+              {% for m in messages %}
+              <div class="toast" role="alert">
+                <span class="toast-icon">{{ icon('alert') }}</span>
+                <p class="flash">{{ m }}</p>
+                <button
+                  type="button"
+                  class="toast-close"
+                  aria-label="Dismiss message"
+                >
+                  ×
+                </button>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %} {% endwith %} {% endif %} {% block content %}{%
+            endblock %} {% if is_auth %}
+          </main>
+
+          <script>
+            // Slide animation between the login and register pages.
+            document
+              .querySelectorAll(".auth-switch-link")
+              .forEach(function (link) {
+                link.addEventListener("click", function (event) {
+                  event.preventDefault();
+
+                  const layout = document.querySelector(".auth-layout");
+
+                  // Ignore extra clicks while the slide is already running
+                  if (!layout || layout.classList.contains("is-switching")) {
+                    return;
+                  }
+
+                  // No slide on mobile / reduced motion, so just navigate
+                  const noSlide =
+                    window.matchMedia("(max-width: 760px)").matches ||
+                    window.matchMedia("(prefers-reduced-motion: reduce)")
+                      .matches;
+                  if (noSlide) {
+                    window.location.href = link.href;
+                    return;
+                  }
+
+                  // Pick the direction from the destination of the link, not
+                  // the current URL, so this works from both pages.
+                  const goingToRegister = new URL(link.href).pathname.startsWith(
+                    "/register",
+                  );
+
+                  // Starts the slide AND fades the old text out
+                  layout.classList.add("is-switching");
+                  layout.classList.add(
+                    goingToRegister ? "switch-to-register" : "switch-to-login",
+                  );
+
+                  // Tell the next page to fade its text in
+                  try {
+                    sessionStorage.setItem("authSwitch", "1");
+                  } catch (e) {}
+
+                  // Navigate after the slide finishes (CSS transition = 650ms)
+                  setTimeout(function () {
+                    window.location.href = link.href;
+                  }, 650);
+                });
+              });
+
+            // If the browser restores this page from its back/forward cache,
+            // clear the slide classes so the page is not stuck mid-slide.
+            window.addEventListener("pageshow", function (event) {
+              if (event.persisted) {
+                const layout = document.querySelector(".auth-layout");
+                if (layout) {
+                  layout.classList.remove(
+                    "is-switching",
+                    "switch-to-register",
+                    "switch-to-login",
+                  );
+                }
+              }
+            });
+          </script>
+          {% else %}
+        </main>
+
+        <footer class="footer">
+          <p>DeployHub Lite &copy; 2026. Simple. Reliable. Deployment.</p>
+        </footer>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="delete-modal" hidden>
+      <div
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-modal-title"
+      >
+        <div class="modal-icon">{{ icon('trash') }}</div>
+        <h3 id="delete-modal-title">Delete this app?</h3>
+        <p>
+          <strong id="delete-modal-name"></strong> and its Kubernetes
+          resources will be removed. This cannot be undone.
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="ghost-button" id="delete-cancel">
+            Cancel
           </button>
-        </form>
+          <button type="button" class="danger-button" id="delete-confirm">
+            {{ icon('trash') }} Delete app
+          </button>
+        </div>
       </div>
-      {% endif %}
-    </header>
-    {% endif %}
+    </div>
 
-    <main class="{% if is_auth %}auth-main{% else %}main-container{% endif %}">
-      {% if not is_auth %} {% with messages = get_flashed_messages() %} {% if
-      messages %}
-      <div class="flash-list">
-        {% for m in messages %}
-        <p class="flash" role="alert">{{ m }}</p>
-        {% endfor %}
-      </div>
-      {% endif %} {% endwith %} {% endif %} {% block content %}{% endblock %}
-    </main>
-
-    {% if not is_auth %}
-    <footer class="footer">
-      <p>DeployHub Lite &copy; 2026. Simple. Reliable. Deployment.</p>
-    </footer>
-    {% endif %} {% if is_auth %}
     <script>
-      document.querySelectorAll(".auth-switch-link").forEach(function (link) {
-        link.addEventListener("click", function (event) {
-          event.preventDefault();
+      // Flash messages: close on click and fade out after a few seconds.
+      document.querySelectorAll(".toast").forEach(function (toast) {
+        var close = toast.querySelector(".toast-close");
 
-          const layout = document.querySelector(".auth-layout");
-
-          // Ignore extra clicks while the slide is already running
-          if (!layout || layout.classList.contains("is-switching")) {
-            return;
-          }
-
-          // No slide on mobile / reduced motion, so just navigate
-          const noSlide =
-            window.matchMedia("(max-width: 760px)").matches ||
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          if (noSlide) {
-            window.location.href = link.href;
-            return;
-          }
-
-          // Pick the direction from the destination of the link, not the
-          // current URL, so this works from both pages.
-          const goingToRegister = new URL(link.href).pathname.startsWith(
-            "/register",
-          );
-
-          // Starts the slide AND fades the old text out (via .is-switching)
-          layout.classList.add("is-switching");
-          layout.classList.add(
-            goingToRegister ? "switch-to-register" : "switch-to-login",
-          );
-
-          // Tell the next page to fade its text in
-          try {
-            sessionStorage.setItem("authSwitch", "1");
-          } catch (e) {}
-
-          // Navigate after the slide finishes (CSS transition = 650ms)
+        function hideToast() {
+          if (toast.classList.contains("toast-hide")) return;
+          toast.classList.add("toast-hide");
           setTimeout(function () {
-            window.location.href = link.href;
-          }, 650);
-        });
+            toast.remove();
+          }, 250);
+        }
+
+        if (close) close.addEventListener("click", hideToast);
+        setTimeout(hideToast, 4500);
       });
 
-      // If the browser restores this page from its back/forward cache,
-      // clear the slide classes so the page is not stuck mid-slide.
-      window.addEventListener("pageshow", function (event) {
-        if (event.persisted) {
-          const layout = document.querySelector(".auth-layout");
-          if (layout) {
-            layout.classList.remove(
-              "is-switching",
-              "switch-to-register",
-              "switch-to-login",
-            );
-          }
+      // Delete confirmation: show a styled dialog instead of the browser box.
+      (function () {
+        var modal = document.getElementById("delete-modal");
+        if (!modal) return;
+
+        var pendingForm = null;
+        var nameEl = document.getElementById("delete-modal-name");
+        var cancelBtn = document.getElementById("delete-cancel");
+        var confirmBtn = document.getElementById("delete-confirm");
+
+        document
+          .querySelectorAll("form.js-delete-form")
+          .forEach(function (form) {
+            form.addEventListener("submit", function (event) {
+              event.preventDefault();
+              pendingForm = form;
+              nameEl.textContent = form.dataset.name || "This app";
+              modal.hidden = false;
+              confirmBtn.focus();
+            });
+          });
+
+        function closeModal() {
+          modal.hidden = true;
+          pendingForm = null;
         }
-      });
+
+        cancelBtn.addEventListener("click", closeModal);
+        modal.addEventListener("click", function (event) {
+          if (event.target === modal) closeModal();
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && !modal.hidden) closeModal();
+        });
+
+        confirmBtn.addEventListener("click", function () {
+          var form = pendingForm;
+          closeModal();
+          if (form) form.submit();
+        });
+      })();
+
+      // Submit buttons: show a spinner and change the label while working.
+      document
+        .querySelectorAll("form.js-loading-form")
+        .forEach(function (form) {
+          form.addEventListener("submit", function () {
+            var button = form.querySelector('button[type="submit"]');
+            if (!button || button.classList.contains("is-loading")) return;
+
+            button.classList.add("is-loading");
+            button.disabled = true;
+
+            var label = button.querySelector(".btn-label");
+            if (label && button.dataset.loadingText) {
+              label.textContent = button.dataset.loadingText;
+            }
+          });
+        });
     </script>
     {% endif %}
   </body>

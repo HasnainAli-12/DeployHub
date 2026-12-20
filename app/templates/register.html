@@ -1,11 +1,14 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %} {% from "_icons.html" import icon %} {% block content
+%}
 
 <div class="auth-layout">
   <section class="auth-form-panel">
     <div class="auth-form-container">
       <div class="auth-mobile-brand">
-        <span class="large-brand-logo" aria-hidden="true"><span>D</span></span>
-        <span class="brand-name">DEPLOYHUB <span>LITE</span></span>
+        <span class="logo-mark">{{ icon('deploy') }}</span>
+        <span class="auth-mobile-name"
+          >DeployHub <span class="brand-tag">LITE</span></span
+        >
       </div>
 
       <div class="form-top-label">
@@ -53,7 +56,7 @@
 
         {% with messages = get_flashed_messages() %} {% if messages %}
         <div class="auth-alert" role="alert">
-          <span class="alert-icon" aria-hidden="true">!</span>
+          <span class="alert-icon">{{ icon('alert') }}</span>
           <div>
             {% for message in messages %}
             <p>{{ message }}</p>
@@ -63,8 +66,8 @@
         {% endif %} {% endwith %}
 
         <button type="submit" class="auth-submit">
-          Create account
-          <span aria-hidden="true">→</span>
+          <span class="btn-label">Create account</span>
+          {{ icon('deploy') }}
         </button>
       </form>
 
@@ -86,11 +89,11 @@
     <div class="brand-grid"></div>
 
     <div class="brand-panel-content">
-      <div class="large-brand-logo" aria-hidden="true"><span>D</span></div>
-
-      <div class="brand-name">DEPLOYHUB <span>LITE</span></div>
-
-      <div class="brand-divider"></div>
+      <img
+        class="brand-banner"
+        src="{{ url_for('static', filename='banner.png') }}"
+        alt="DeployHub banner: Build, Deploy, Scale"
+      />
 
       <h1>Your next deployment<br />starts here.</h1>
 
@@ -101,15 +104,15 @@
 
       <ul class="brand-features">
         <li class="brand-feature">
-          <span class="feature-check" aria-hidden="true">✓</span>
+          <span class="feature-check">{{ icon('check') }}</span>
           Get started in minutes
         </li>
         <li class="brand-feature">
-          <span class="feature-check" aria-hidden="true">✓</span>
+          <span class="feature-check">{{ icon('check') }}</span>
           Manage your applications
         </li>
         <li class="brand-feature">
-          <span class="feature-check" aria-hidden="true">✓</span>
+          <span class="feature-check">{{ icon('check') }}</span>
           Access deployment logs
         </li>
       </ul>
