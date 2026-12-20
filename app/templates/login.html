@@ -1,6 +1,12 @@
 {% extends "base.html" %} {% from "_icons.html" import icon %} {% block content
 %}
 
+<img
+  class="auth-banner"
+  src="{{ url_for('static', filename='banner.png') }}"
+  alt="DeployHub banner: Build, Deploy, Scale"
+/>
+
 <div class="auth-layout">
   <section class="auth-brand-panel">
     <div class="brand-decoration circle-one"></div>
@@ -9,12 +15,6 @@
     <div class="brand-grid"></div>
 
     <div class="brand-panel-content">
-      <img
-        class="brand-banner"
-        src="{{ url_for('static', filename='banner.png') }}"
-        alt="DeployHub banner: Build, Deploy, Scale"
-      />
-
       <h1>Deploy smarter.<br />Build faster.</h1>
 
       <p>
