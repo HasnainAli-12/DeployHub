@@ -13,14 +13,22 @@ BASE_DOMAIN = os.environ.get("BASE_DOMAIN", "127.0.0.1.nip.io")
 NAMESPACE = "user-apps"
 CLUSTER_ISSUER = "letsencrypt-prod"
 REDIRECT_MIDDLEWARE = "user-apps-redirect-https@kubernetescrd"
-REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$")
+REPO_RE = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(\.git)?$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
 NGINX_DOCKERFILE = "FROM nginx:alpine\nCOPY . /usr/share/nginx/html\nEXPOSE 80\n"
 
 
 def validate_repo_url(url):
-    return bool(REPO_RE.match(url))
+    m = REPO_RE.match(url)
+    if not m:
+        return False
+    owner, repo = m.group(1), m.group(2)
+    if repo.endswith(".git"):
+        repo = repo[:-4]
+    if not repo:
+        return False
+    return not any(".." in part or part == "." for part in (owner, repo))
 
 
 def validate_name(name):

@@ -147,7 +147,7 @@ def test_same_name_allowed_for_different_users(client, monkeypatch):
         r = client.post("/deploy", data=data)
         page = client.get("/").get_data(as_text=True)
         assert "You already have an app with this name" in page
-        client.get("/logout")
+        client.post("/logout")
     assert len(started) == 2
 
 
@@ -215,3 +215,86 @@ def test_rate_limit_cannot_be_bypassed_with_forwarded_for(client):
         headers={"X-Forwarded-For": "198.51.100.7, 198.51.100.8"},
     )
     assert r.status_code == 200
+
+
+def test_invalid_port_text_shows_error(client, monkeypatch):
+    started = []
+    monkeypatch.setattr("app.routes._start", started.append)
+    client.post("/register", data={"username": "ali", "password": "secret123"})
+    client.post("/login", data={"username": "ali", "password": "secret123"})
+    for bad_port in ("abc", "80.5"):
+        r = client.post(
+            "/deploy",
+            data={"repo_url": "https://github.com/a/b", "name": "my-app", "port": bad_port},
+        )
+        assert r.status_code == 302
+        page = client.get("/").get_data(as_text=True)
+        assert "Port must be a number between 1 and 65535" in page
+    assert started == []
+
+
+def test_missing_form_fields_show_message(client, monkeypatch):
+    started = []
+    monkeypatch.setattr("app.routes._start", started.append)
+    r = client.post("/register", data={})
+    assert r.status_code == 200
+    assert b"Username min 3 chars" in r.data
+    r = client.post("/login", data={})
+    assert r.status_code == 200
+    assert b"Wrong username or password" in r.data
+    client.post("/register", data={"username": "ali", "password": "secret123"})
+    client.post("/login", data={"username": "ali", "password": "secret123"})
+    r = client.post("/deploy", data={"name": "my-app"})
+    assert r.status_code == 302
+    page = client.get("/").get_data(as_text=True)
+    assert "Invalid GitHub link" in page
+    r = client.post("/deploy", data={"repo_url": "https://github.com/a/b"})
+    assert r.status_code == 302
+    page = client.get("/").get_data(as_text=True)
+    assert "Name must be 3-30 chars" in page
+    assert started == []
+
+
+def test_login_trims_username(client):
+    client.post("/register", data={"username": "ali", "password": "secret123"})
+    r = client.post("/login", data={"username": "  ali  ", "password": "secret123"})
+    assert r.status_code == 302
+    assert client.get("/").status_code == 200
+
+
+def test_username_max_length(client):
+    r = client.post("/register", data={"username": "a" * 51, "password": "secret123"})
+    assert r.status_code == 200
+    assert b"Username must be 50 chars or less" in r.data
+    r = client.post("/register", data={"username": "a" * 50, "password": "secret123"})
+    assert r.status_code == 302
+    r = client.post("/login", data={"username": "a" * 50, "password": "secret123"})
+    assert r.status_code == 302
+
+
+def test_logout_requires_post(client):
+    assert client.get("/logout").status_code == 405
+
+
+def test_logout_with_csrf_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app({"TESTING": True})
+    with app.app_context():
+        from app.models import User
+
+        u = User(username="ali")
+        u.set_password("secret123")
+        db.session.add(u)
+        db.session.commit()
+    with app.test_client() as c:
+        token = _csrf_token(c.get("/login").get_data(as_text=True))
+        r = c.post(
+            "/login",
+            data={"username": "ali", "password": "secret123", "csrf_token": token},
+        )
+        assert r.status_code == 302
+        assert c.post("/logout").status_code == 400
+        token = _csrf_token(c.get("/").get_data(as_text=True))
+        r = c.post("/logout", data={"csrf_token": token})
+        assert r.status_code == 302
+        assert c.get("/").status_code == 302

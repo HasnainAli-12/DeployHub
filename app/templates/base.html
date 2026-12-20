@@ -37,10 +37,13 @@
       </div>
 
       {% if current_user.is_authenticated %}
-      <a class="logout-link" href="/logout">
+      <form method="post" action="/logout" class="logout-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="logout-link">
         <span>Logout</span>
         <span>↗</span>
-      </a>
+        </button>
+      </form>
       {% endif %}
     </nav>
     {% endif %}

@@ -85,6 +85,18 @@ input {
   transition: 0.2s;
 }
 
+.logout-form {
+  margin: 0;
+}
+
+button.logout-link {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
 .logout-link:hover {
   color: #60a5fa;
 }

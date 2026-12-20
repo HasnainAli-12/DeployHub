@@ -229,3 +229,14 @@ def test_delete_during_rollout_cleans_up(tmp_path, monkeypatch):
 def test_run_deploy_missing_id_returns(tmp_path, monkeypatch):
     app, _ = _make_deployment(tmp_path, monkeypatch)
     run_deploy(app, 99999)
+
+
+def test_invalid_repo_dotdot():
+    assert not validate_repo_url("https://github.com/../..")
+    assert not validate_repo_url("https://github.com/user/..")
+    assert not validate_repo_url("https://github.com/./repo")
+    assert not validate_repo_url("https://github.com/a..b/repo")
+    assert not validate_repo_url("https://github.com/user/repo..")
+    assert not validate_repo_url("https://github.com/user/.git")
+    assert validate_repo_url("https://github.com/user/my.repo")
+    assert validate_repo_url("https://github.com/user/repo.git")
