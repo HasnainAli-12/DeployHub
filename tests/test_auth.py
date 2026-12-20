@@ -191,3 +191,27 @@ def test_redeploy_blocked_while_building(client, monkeypatch):
     page = client.get("/").get_data(as_text=True)
     assert "already building" in page
     assert started == [dep_id]
+
+
+def test_rate_limit_cannot_be_bypassed_with_forwarded_for(client):
+    for _ in range(5):
+        r = client.post(
+            "/login",
+            data={"username": "ali", "password": "wrong"},
+            headers={"X-Forwarded-For": "127.0.0.1"},
+        )
+        assert r.status_code == 200
+    # The client sends its own value. Traefik appends the real IP at the end.
+    r = client.post(
+        "/login",
+        data={"username": "ali", "password": "wrong"},
+        headers={"X-Forwarded-For": "203.0.113.9, 127.0.0.1"},
+    )
+    assert r.status_code == 429
+    # A different real client IP is still allowed.
+    r = client.post(
+        "/login",
+        data={"username": "ali", "password": "wrong"},
+        headers={"X-Forwarded-For": "198.51.100.7, 198.51.100.8"},
+    )
+    assert r.status_code == 200

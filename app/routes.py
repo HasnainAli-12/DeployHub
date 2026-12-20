@@ -12,10 +12,12 @@ main = Blueprint("main", __name__)
 
 
 def _client_ip():
-    # Behind the Ingress (Traefik) the real client IP is in X-Forwarded-For.
+    # Behind the Ingress (Traefik) the real client IP is the last X-Forwarded-For
+    # value, because Traefik appends it after any value the client sent.
     forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+    if parts:
+        return parts[-1]
     return request.remote_addr
 
 
