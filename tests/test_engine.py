@@ -34,7 +34,7 @@ def test_manifest_contains_host_and_image():
     assert "demo." in y and "user/dh-demo:1" in y
 
 
-def _make_deployment(tmp_path, monkeypatch):
+def _make_deployment(tmp_path, monkeypatch, status="Building", url=None):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     app = create_app({"TESTING": True})
     with app.app_context():
@@ -47,6 +47,8 @@ def _make_deployment(tmp_path, monkeypatch):
             name="demo-app",
             repo_url="https://github.com/a/b",
             port=80,
+            status=status,
+            url=url,
         )
         db.session.add(d)
         db.session.commit()
@@ -108,3 +110,34 @@ def test_run_deploy_fails_when_rollout_fails(tmp_path, monkeypatch):
         assert d.status == "Failed"
         assert d.url is None
         assert "ERROR" in d.logs
+
+
+def test_failed_redeploy_clears_url_and_removes_manifest(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(
+        tmp_path,
+        monkeypatch,
+        status="Running",
+        url="http://demo-app.127.0.0.1.nip.io",
+    )
+    manifest_path = None
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        nonlocal manifest_path
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+        if cmd[:2] == ["kubectl", "apply"]:
+            manifest_path = cmd[3]
+            assert os.path.exists(manifest_path)
+        if cmd[:2] == ["kubectl", "rollout"]:
+            raise RuntimeError("Command failed: kubectl rollout status")
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    run_deploy(app, dep_id)
+
+    assert manifest_path is not None
+    assert not os.path.exists(manifest_path)
+    with app.app_context():
+        d = db.session.get(Deployment, dep_id)
+        assert d.status == "Failed"
+        assert d.url is None

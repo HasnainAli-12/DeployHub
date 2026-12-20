@@ -80,6 +80,7 @@ def run_deploy(app, dep_id):
     with app.app_context():
         d = db.session.get(Deployment, dep_id)
         log, workdir = [], tempfile.mkdtemp(prefix="dh-")
+        yaml_path = None
         try:
             sh(["git", "clone", "--depth", "1", d.repo_url, workdir], log, timeout=120)
             df = os.path.join(workdir, "Dockerfile")
@@ -108,14 +109,16 @@ def run_deploy(app, dep_id):
                 log,
                 timeout=240,
             )
-            os.remove(yaml_path)
+            # The temporary manifest file is removed in the finally block.
 
             d.status, d.url = "Running", f"http://{d.name}.{BASE_DOMAIN}"
             log.append("Deployed successfully.")
         except Exception as e:
-            d.status = "Failed"
+            d.status, d.url = "Failed", None
             log.append(f"ERROR: {e}")
         finally:
+            if yaml_path and os.path.exists(yaml_path):
+                os.remove(yaml_path)
             d.logs = "\n".join(log)
             db.session.commit()
             shutil.rmtree(workdir, ignore_errors=True)
