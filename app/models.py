@@ -21,13 +21,22 @@ class User(UserMixin, db.Model):
 class Deployment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    name = db.Column(db.String(30), nullable=False, unique=True)
+    name = db.Column(db.String(30), nullable=False)
     repo_url = db.Column(db.String(300), nullable=False)
     port = db.Column(db.Integer, default=80)
     status = db.Column(db.String(20), default="Building")
     url = db.Column(db.String(200))
     logs = db.Column(db.Text, default="")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "name", name="uq_deployment_user_name"),
+    )
+
+    @property
+    def k8s_name(self):
+        """Name for the Kubernetes objects, the image and the public URL."""
+        return f"u{self.user_id}-{self.name}"
 
 
 @login_manager.user_loader

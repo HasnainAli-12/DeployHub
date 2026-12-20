@@ -133,3 +133,19 @@ def test_register_is_rate_limited_per_ip(client):
         headers={"X-Forwarded-For": "203.0.113.5"},
     )
     assert r.status_code == 200
+
+
+def test_same_name_allowed_for_different_users(client, monkeypatch):
+    started = []
+    monkeypatch.setattr("app.routes._start", lambda dep_id: started.append(dep_id))
+    for username in ("user1", "user2"):
+        client.post("/register", data={"username": username, "password": "secret123"})
+        client.post("/login", data={"username": username, "password": "secret123"})
+        data = {"repo_url": "https://github.com/a/b", "name": "my-app", "port": "80"}
+        r = client.post("/deploy", data=data)
+        assert r.status_code == 302
+        r = client.post("/deploy", data=data)
+        page = client.get("/").get_data(as_text=True)
+        assert "You already have an app with this name" in page
+        client.get("/logout")
+    assert len(started) == 2

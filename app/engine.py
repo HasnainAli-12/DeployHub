@@ -93,17 +93,17 @@ def run_deploy(app, dep_id):
                 else:
                     raise RuntimeError("Unsupported repo: no Dockerfile and no index.html")
 
-            image = f"{DOCKERHUB_USER}/dh-{d.name}:{int(time.time())}"
+            image = f"{DOCKERHUB_USER}/dh-{d.k8s_name}:{int(time.time())}"
             sh(["docker", "build", "-t", image, workdir], log)
             sh(["docker", "push", image], log)
 
             yaml_path = os.path.join(tempfile.gettempdir(), f"deploy-{d.name}.yaml")
             with open(yaml_path, "w") as f:
-                f.write(manifest(d.name, image, d.port))
+                f.write(manifest(d.k8s_name, image, d.port))
             sh(["kubectl", "apply", "-f", yaml_path], log)
             sh(
                 [
-                    "kubectl", "rollout", "status", f"deployment/{d.name}",
+                    "kubectl", "rollout", "status", f"deployment/{d.k8s_name}",
                     "-n", NAMESPACE, "--timeout=180s",
                 ],
                 log,
@@ -111,7 +111,7 @@ def run_deploy(app, dep_id):
             )
             # The temporary manifest file is removed in the finally block.
 
-            d.status, d.url = "Running", f"http://{d.name}.{BASE_DOMAIN}"
+            d.status, d.url = "Running", f"http://{d.k8s_name}.{BASE_DOMAIN}"
             log.append("Deployed successfully.")
         except Exception as e:
             d.status, d.url = "Failed", None

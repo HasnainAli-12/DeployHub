@@ -98,8 +98,8 @@ def deploy():
         flash("Name must be 3-30 chars: lowercase letters, numbers, hyphen")
     elif not (1 <= port <= 65535):
         flash("Port must be between 1 and 65535")
-    elif Deployment.query.filter_by(name=name).first():
-        flash("This name is already used")
+    elif Deployment.query.filter_by(name=name, user_id=current_user.id).first():
+        flash("You already have an app with this name")
     else:
         d = Deployment(user_id=current_user.id, name=name, repo_url=repo, port=port)
         db.session.add(d)
@@ -122,7 +122,7 @@ def redeploy(dep_id):
 @login_required
 def delete(dep_id):
     d = Deployment.query.filter_by(id=dep_id, user_id=current_user.id).first_or_404()
-    delete_deployment(d.name)
+    delete_deployment(d.k8s_name)
     db.session.delete(d)
     db.session.commit()
     return redirect(url_for("main.dashboard"))

@@ -34,6 +34,29 @@ def test_manifest_contains_host_and_image():
     assert "demo." in y and "user/dh-demo:1" in y
 
 
+def test_app_names_are_unique_per_user(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app({"TESTING": True})
+    with app.app_context():
+        u1 = User(username="ali")
+        u1.set_password("secret123")
+        u2 = User(username="sara")
+        u2.set_password("secret123")
+        db.session.add_all([u1, u2])
+        db.session.flush()
+        d1 = Deployment(
+            user_id=u1.id, name="my-app", repo_url="https://github.com/a/b"
+        )
+        d2 = Deployment(
+            user_id=u2.id, name="my-app", repo_url="https://github.com/a/b"
+        )
+        db.session.add_all([d1, d2])
+        db.session.commit()
+        assert d1.k8s_name == f"u{u1.id}-my-app"
+        assert d2.k8s_name == f"u{u2.id}-my-app"
+        assert d1.k8s_name != d2.k8s_name
+
+
 def _make_deployment(tmp_path, monkeypatch, status="Building", url=None):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     app = create_app({"TESTING": True})
@@ -72,7 +95,7 @@ def test_run_deploy_waits_for_rollout(tmp_path, monkeypatch):
     with app.app_context():
         d = db.session.get(Deployment, dep_id)
         assert d.status == "Running"
-        assert d.url == f"http://demo-app.{BASE_DOMAIN}"
+        assert d.url == f"http://u1-demo-app.{BASE_DOMAIN}"
 
     apply_index = next(
         i for i, c in enumerate(commands) if c[:2] == ["kubectl", "apply"]
@@ -85,7 +108,7 @@ def test_run_deploy_waits_for_rollout(tmp_path, monkeypatch):
         "kubectl",
         "rollout",
         "status",
-        "deployment/demo-app",
+        "deployment/u1-demo-app",
         "-n",
         "user-apps",
         "--timeout=180s",
