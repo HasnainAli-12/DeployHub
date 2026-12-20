@@ -51,6 +51,21 @@ Wait until `READY` is `True`. The app is then at
 `https://deployhub.52.184.34.58.nip.io`. Let's Encrypt uses HTTP-01
 validation, so the host name must reach the VM on port 80 from the Internet.
 
+### User app certificates
+Each deployed user app also gets its own certificate. The manifest that
+`app/engine.py` generates has the same `letsencrypt-prod` annotation and a
+TLS block on its Ingress. The certificate is stored in the `<name>-tls`
+secret, and the live URL uses `https://`. The same rules apply: cert-manager
+must be installed, and the app host name must reach the VM on port 80 for
+HTTP-01 validation. Cert-manager issues the certificate after the app is
+applied. The deploy waits for the rollout, not for the certificate, so a new
+URL can show a certificate warning for a short time. Check the user app
+certificates with:
+
+```bash
+kubectl get certificate -n user-apps
+```
+
 ### Redirect HTTP to HTTPS
 The session cookie has the `Secure` flag, so a login over plain HTTP does not
 work. `k8s/middleware.yaml` defines a Traefik `Middleware` named

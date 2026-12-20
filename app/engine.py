@@ -11,6 +11,7 @@ from .models import Deployment
 DOCKERHUB_USER = os.environ.get("DOCKERHUB_USER", "yourname")
 BASE_DOMAIN = os.environ.get("BASE_DOMAIN", "127.0.0.1.nip.io")
 NAMESPACE = "user-apps"
+CLUSTER_ISSUER = "letsencrypt-prod"
 REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")
 
@@ -63,8 +64,16 @@ spec:
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
-metadata: {{name: {name}, namespace: {NAMESPACE}}}
+metadata:
+  name: {name}
+  namespace: {NAMESPACE}
+  annotations:
+    cert-manager.io/cluster-issuer: {CLUSTER_ISSUER}
 spec:
+  ingressClassName: traefik
+  tls:
+  - hosts: [{host}]
+    secretName: {name}-tls
   rules:
   - host: {host}
     http:
@@ -72,7 +81,10 @@ spec:
       - path: /
         pathType: Prefix
         backend:
-          service: {{name: {name}, port: {{number: 80}}}}
+          service:
+            name: {name}
+            port:
+              number: 80
 """
 
 
@@ -111,7 +123,7 @@ def run_deploy(app, dep_id):
             )
             # The temporary manifest file is removed in the finally block.
 
-            d.status, d.url = "Running", f"http://{d.k8s_name}.{BASE_DOMAIN}"
+            d.status, d.url = "Running", f"https://{d.k8s_name}.{BASE_DOMAIN}"
             log.append("Deployed successfully.")
         except Exception as e:
             d.status, d.url = "Failed", None

@@ -34,6 +34,14 @@ def test_manifest_contains_host_and_image():
     assert "demo." in y and "user/dh-demo:1" in y
 
 
+def test_manifest_ingress_has_tls():
+    y = manifest("demo", "user/dh-demo:1", 80)
+    assert "cert-manager.io/cluster-issuer: letsencrypt-prod" in y
+    assert "ingressClassName: traefik" in y
+    assert f"tls:\n  - hosts: [demo.{BASE_DOMAIN}]" in y
+    assert "secretName: demo-tls" in y
+
+
 def test_app_names_are_unique_per_user(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     app = create_app({"TESTING": True})
@@ -95,7 +103,7 @@ def test_run_deploy_waits_for_rollout(tmp_path, monkeypatch):
     with app.app_context():
         d = db.session.get(Deployment, dep_id)
         assert d.status == "Running"
-        assert d.url == f"http://u1-demo-app.{BASE_DOMAIN}"
+        assert d.url == f"https://u1-demo-app.{BASE_DOMAIN}"
 
     apply_index = next(
         i for i, c in enumerate(commands) if c[:2] == ["kubectl", "apply"]
@@ -140,7 +148,7 @@ def test_failed_redeploy_clears_url_and_removes_manifest(tmp_path, monkeypatch):
         tmp_path,
         monkeypatch,
         status="Running",
-        url="http://demo-app.127.0.0.1.nip.io",
+        url="https://u1-demo-app.127.0.0.1.nip.io",
     )
     manifest_path = None
 
