@@ -176,3 +176,56 @@ def test_failed_redeploy_clears_url_and_removes_manifest(tmp_path, monkeypatch):
         d = db.session.get(Deployment, dep_id)
         assert d.status == "Failed"
         assert d.url is None
+
+
+def test_delete_during_build_skips_k8s_apply(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+    commands = []
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        commands.append(cmd)
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+        if cmd[:2] == ["docker", "push"]:
+            with app.app_context():
+                d = db.session.get(Deployment, dep_id)
+                db.session.delete(d)
+                db.session.commit()
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    run_deploy(app, dep_id)
+
+    assert not any(c[:2] == ["kubectl", "apply"] for c in commands)
+    assert not any(c[:2] == ["kubectl", "rollout"] for c in commands)
+    with app.app_context():
+        assert db.session.get(Deployment, dep_id) is None
+
+
+def test_delete_during_rollout_cleans_up(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+    cleaned = []
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+        if cmd[:2] == ["kubectl", "rollout"]:
+            with app.app_context():
+                d = db.session.get(Deployment, dep_id)
+                db.session.delete(d)
+                db.session.commit()
+            raise RuntimeError("Command failed: kubectl rollout status")
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    monkeypatch.setattr("app.engine.delete_deployment", cleaned.append)
+    run_deploy(app, dep_id)
+
+    assert cleaned == ["u1-demo-app"]
+    with app.app_context():
+        assert db.session.get(Deployment, dep_id) is None
+
+
+def test_run_deploy_missing_id_returns(tmp_path, monkeypatch):
+    app, _ = _make_deployment(tmp_path, monkeypatch)
+    run_deploy(app, 99999)

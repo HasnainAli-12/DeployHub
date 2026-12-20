@@ -90,11 +90,31 @@ spec:
 """
 
 
+def _refresh_deployment(dep_id):
+    """End the current transaction and load the deployment row fresh."""
+    db.session.rollback()
+    return db.session.get(Deployment, dep_id)
+
+
+def _remove_deleted_app(k8s_name, log):
+    log.append("Deployment was deleted. Removing the Kubernetes objects.")
+    try:
+        delete_deployment(k8s_name)
+    except Exception as e:
+        log.append(f"ERROR during cleanup: {e}")
+
+
 def run_deploy(app, dep_id):
     with app.app_context():
-        d = db.session.get(Deployment, dep_id)
+        d = _refresh_deployment(dep_id)
+        if d is None:
+            return
+        name, k8s_name = d.name, d.k8s_name
         log, workdir = [], tempfile.mkdtemp(prefix="dh-")
         yaml_path = None
+        applied = False
+        outcome = None
+        port = d.port
         try:
             sh(["git", "clone", "--depth", "1", d.repo_url, workdir], log, timeout=120)
             df = os.path.join(workdir, "Dockerfile")
@@ -102,22 +122,27 @@ def run_deploy(app, dep_id):
                 if os.path.exists(os.path.join(workdir, "index.html")):
                     with open(df, "w") as f:
                         f.write(NGINX_DOCKERFILE)
-                    d.port = 80
+                    port = 80
                     log.append("No Dockerfile found. Using nginx for static site.")
                 else:
                     raise RuntimeError("Unsupported repo: no Dockerfile and no index.html")
 
-            image = f"{DOCKERHUB_USER}/dh-{d.k8s_name}:{int(time.time())}"
+            image = f"{DOCKERHUB_USER}/dh-{k8s_name}:{int(time.time())}"
             sh(["docker", "build", "-t", image, workdir], log)
             sh(["docker", "push", image], log)
 
-            yaml_path = os.path.join(tempfile.gettempdir(), f"deploy-{d.name}.yaml")
+            if _refresh_deployment(dep_id) is None:
+                log.append("Deployment was deleted during the build. Skipped Kubernetes apply.")
+                return
+
+            yaml_path = os.path.join(tempfile.gettempdir(), f"deploy-{name}.yaml")
             with open(yaml_path, "w") as f:
-                f.write(manifest(d.k8s_name, image, d.port))
+                f.write(manifest(k8s_name, image, port))
             sh(["kubectl", "apply", "-f", yaml_path], log)
+            applied = True
             sh(
                 [
-                    "kubectl", "rollout", "status", f"deployment/{d.k8s_name}",
+                    "kubectl", "rollout", "status", f"deployment/{k8s_name}",
                     "-n", NAMESPACE, "--timeout=180s",
                 ],
                 log,
@@ -125,16 +150,30 @@ def run_deploy(app, dep_id):
             )
             # The temporary manifest file is removed in the finally block.
 
-            d.status, d.url = "Running", f"https://{d.k8s_name}.{BASE_DOMAIN}"
-            log.append("Deployed successfully.")
+            outcome = "Running"
         except Exception as e:
-            d.status, d.url = "Failed", None
+            outcome = "Failed"
             log.append(f"ERROR: {e}")
         finally:
             if yaml_path and os.path.exists(yaml_path):
                 os.remove(yaml_path)
-            d.logs = "\n".join(log)
-            db.session.commit()
+            try:
+                current = _refresh_deployment(dep_id)
+                if current is not None:
+                    if outcome == "Running":
+                        current.port = port
+                        current.status = "Running"
+                        current.url = f"https://{k8s_name}.{BASE_DOMAIN}"
+                        log.append("Deployed successfully.")
+                    else:
+                        current.status, current.url = "Failed", None
+                    current.logs = "\n".join(log)
+                    db.session.commit()
+                elif applied:
+                    _remove_deleted_app(k8s_name, log)
+            except Exception as e:
+                db.session.rollback()
+                log.append(f"ERROR saving result: {e}")
             shutil.rmtree(workdir, ignore_errors=True)
 
 

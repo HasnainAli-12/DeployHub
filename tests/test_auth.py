@@ -149,3 +149,45 @@ def test_same_name_allowed_for_different_users(client, monkeypatch):
         assert "You already have an app with this name" in page
         client.get("/logout")
     assert len(started) == 2
+
+
+def test_redeploy_blocked_while_building(client, monkeypatch):
+    from app.models import Deployment, User
+
+    with client.application.app_context():
+        u = User(username="ali")
+        u.set_password("secret123")
+        db.session.add(u)
+        db.session.flush()
+        d = Deployment(
+            user_id=u.id,
+            name="demo-app",
+            repo_url="https://github.com/a/b",
+            status="Building",
+        )
+        db.session.add(d)
+        db.session.commit()
+        dep_id = d.id
+
+    started = []
+    monkeypatch.setattr("app.routes._start", started.append)
+
+    client.post("/login", data={"username": "ali", "password": "secret123"})
+    r = client.post(f"/redeploy/{dep_id}")
+    assert r.status_code == 302
+    page = client.get("/").get_data(as_text=True)
+    assert "already building" in page
+    assert started == []
+
+    with client.application.app_context():
+        d = db.session.get(Deployment, dep_id)
+        d.status = "Running"
+        db.session.commit()
+
+    client.post(f"/redeploy/{dep_id}")
+    assert started == [dep_id]
+
+    client.post(f"/redeploy/{dep_id}")
+    page = client.get("/").get_data(as_text=True)
+    assert "already building" in page
+    assert started == [dep_id]

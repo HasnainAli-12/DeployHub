@@ -112,6 +112,9 @@ def deploy():
 @login_required
 def redeploy(dep_id):
     d = Deployment.query.filter_by(id=dep_id, user_id=current_user.id).first_or_404()
+    if d.status == "Building":
+        flash("This app is already building. Wait for it to finish.")
+        return redirect(url_for("main.dashboard"))
     d.status, d.logs = "Building", ""
     db.session.commit()
     _start(d.id)
