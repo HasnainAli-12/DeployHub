@@ -8,9 +8,7 @@
     <div class="brand-grid"></div>
 
     <div class="brand-panel-content">
-      <div class="large-brand-logo">
-        <span>D</span>
-      </div>
+      <div class="large-brand-logo" aria-hidden="true"><span>D</span></div>
 
       <div class="brand-name">DEPLOYHUB <span>LITE</span></div>
 
@@ -23,20 +21,20 @@
         you deploy, monitor and manage your projects with confidence.
       </p>
 
-      <div class="brand-features">
-        <div class="brand-feature">
-          <span class="feature-check">✓</span>
+      <ul class="brand-features">
+        <li class="brand-feature">
+          <span class="feature-check" aria-hidden="true">✓</span>
           Easy deployment management
-        </div>
-        <div class="brand-feature">
-          <span class="feature-check">✓</span>
+        </li>
+        <li class="brand-feature">
+          <span class="feature-check" aria-hidden="true">✓</span>
           Monitor deployment activity
-        </div>
-        <div class="brand-feature">
-          <span class="feature-check">✓</span>
+        </li>
+        <li class="brand-feature">
+          <span class="feature-check" aria-hidden="true">✓</span>
           Keep your projects organized
-        </div>
-      </div>
+        </li>
+      </ul>
     </div>
 
     <div class="brand-panel-bottom">
@@ -47,6 +45,11 @@
 
   <section class="auth-form-panel">
     <div class="auth-form-container">
+      <div class="auth-mobile-brand">
+        <span class="large-brand-logo" aria-hidden="true"><span>D</span></span>
+        <span class="brand-name">DEPLOYHUB <span>LITE</span></span>
+      </div>
+
       <div class="form-top-label">
         <span class="form-status-dot"></span>
         YOUR WORKSPACE IS WAITING
@@ -59,6 +62,7 @@
 
       <form method="post" class="auth-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
         <div class="form-group">
           <label for="username">Username</label>
           <input
@@ -67,6 +71,7 @@
             type="text"
             placeholder="Enter your username"
             autocomplete="username"
+            autofocus
             required
           />
         </div>
@@ -85,7 +90,7 @@
 
         {% with messages = get_flashed_messages() %} {% if messages %}
         <div class="auth-alert" role="alert">
-          <span class="alert-icon">!</span>
+          <span class="alert-icon" aria-hidden="true">!</span>
           <div>
             {% for message in messages %}
             <p>{{ message }}</p>
@@ -94,9 +99,9 @@
         </div>
         {% endif %} {% endwith %}
 
-        <button type="submit">
-          Sign In to DeployHub
-          <span>→</span>
+        <button type="submit" class="auth-submit">
+          Sign in to DeployHub
+          <span aria-hidden="true">→</span>
         </button>
       </form>
 

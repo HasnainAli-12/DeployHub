@@ -23,45 +23,48 @@
     </script>
   </head>
 
-  <body
-    class="{% if request.path in ['/login', '/register'] %}auth-page{% endif %}"
-  >
-    {% if request.path not in ['/login', '/register'] %}
-    <nav class="navbar">
-      <div class="nav-brand">
-        <div class="nav-logo">D</div>
-        <div>
-          <b>DeployHub</b>
+  {% set is_auth = request.path in ['/login', '/register'] %}
+  <body class="{% if is_auth %}auth-page{% endif %}">
+    {% if not is_auth %}
+    <header class="navbar">
+      <a class="nav-brand" href="/">
+        <span class="nav-logo" aria-hidden="true">D</span>
+        <span class="nav-title">
+          DeployHub
           <span class="brand-tag">LITE</span>
-        </div>
-      </div>
+        </span>
+      </a>
 
       {% if current_user.is_authenticated %}
-      <form method="post" action="/logout" class="logout-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <button type="submit" class="logout-link">
-        <span>Logout</span>
-        <span>↗</span>
-        </button>
-      </form>
+      <div class="nav-right">
+        <span class="nav-user">{{ current_user.username }}</span>
+        <form method="post" action="/logout" class="logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="logout-button">
+            Logout <span aria-hidden="true">↗</span>
+          </button>
+        </form>
+      </div>
       {% endif %}
-    </nav>
+    </header>
     {% endif %}
 
-    <main
-      class="{% if request.path in ['/login', '/register'] %}auth-main{% else %}main-container{% endif %}"
-    >
-      {% if request.path not in ['/login', '/register'] %} {% for m in
-      get_flashed_messages() %}
-      <p class="flash">{{ m }}</p>
-      {% endfor %} {% endif %} {% block content %}{% endblock %}
+    <main class="{% if is_auth %}auth-main{% else %}main-container{% endif %}">
+      {% if not is_auth %} {% with messages = get_flashed_messages() %} {% if
+      messages %}
+      <div class="flash-list">
+        {% for m in messages %}
+        <p class="flash" role="alert">{{ m }}</p>
+        {% endfor %}
+      </div>
+      {% endif %} {% endwith %} {% endif %} {% block content %}{% endblock %}
     </main>
 
-    {% if request.path not in ['/login', '/register'] %}
+    {% if not is_auth %}
     <footer class="footer">
       <p>DeployHub Lite &copy; 2026. Simple. Reliable. Deployment.</p>
     </footer>
-    {% endif %} {% if request.path in ['/login', '/register'] %}
+    {% endif %} {% if is_auth %}
     <script>
       document.querySelectorAll(".auth-switch-link").forEach(function (link) {
         link.addEventListener("click", function (event) {
@@ -83,9 +86,8 @@
             return;
           }
 
-          // Pick the direction from the DESTINATION of the link, not the
-          // current URL. Going to /register slides one way, going to /login
-          // slides the other way, so this works from both pages.
+          // Pick the direction from the destination of the link, not the
+          // current URL, so this works from both pages.
           const goingToRegister = new URL(link.href).pathname.startsWith(
             "/register",
           );
@@ -109,8 +111,7 @@
       });
 
       // If the browser restores this page from its back/forward cache,
-      // the slide classes from before are still on it. Clear them so the
-      // page shows normally instead of being stuck mid-slide.
+      // clear the slide classes so the page is not stuck mid-slide.
       window.addEventListener("pageshow", function (event) {
         if (event.persisted) {
           const layout = document.querySelector(".auth-layout");

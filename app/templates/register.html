@@ -3,6 +3,11 @@
 <div class="auth-layout">
   <section class="auth-form-panel">
     <div class="auth-form-container">
+      <div class="auth-mobile-brand">
+        <span class="large-brand-logo" aria-hidden="true"><span>D</span></span>
+        <span class="brand-name">DEPLOYHUB <span>LITE</span></span>
+      </div>
+
       <div class="form-top-label">
         <span class="form-status-dot"></span>
         GET STARTED WITH DEPLOYHUB
@@ -15,6 +20,7 @@
 
       <form method="post" class="auth-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
         <div class="form-group">
           <label for="username">Username</label>
           <input
@@ -23,10 +29,12 @@
             type="text"
             placeholder="Choose a username"
             minlength="3"
+            maxlength="50"
             autocomplete="username"
+            autofocus
             required
           />
-          <span class="field-hint">At least 3 characters.</span>
+          <span class="field-hint">3 to 50 characters.</span>
         </div>
 
         <div class="form-group">
@@ -45,7 +53,7 @@
 
         {% with messages = get_flashed_messages() %} {% if messages %}
         <div class="auth-alert" role="alert">
-          <span class="alert-icon">!</span>
+          <span class="alert-icon" aria-hidden="true">!</span>
           <div>
             {% for message in messages %}
             <p>{{ message }}</p>
@@ -54,9 +62,9 @@
         </div>
         {% endif %} {% endwith %}
 
-        <button type="submit">
-          Create Account
-          <span>→</span>
+        <button type="submit" class="auth-submit">
+          Create account
+          <span aria-hidden="true">→</span>
         </button>
       </form>
 
@@ -65,7 +73,9 @@
         <a href="/login" class="auth-switch-link">Sign in →</a>
       </div>
 
-      <div class="form-bottom-note">Your deployment workspace starts here</div>
+      <div class="form-bottom-note">
+        Your deployment workspace starts here
+      </div>
     </div>
   </section>
 
@@ -76,9 +86,7 @@
     <div class="brand-grid"></div>
 
     <div class="brand-panel-content">
-      <div class="large-brand-logo">
-        <span>D</span>
-      </div>
+      <div class="large-brand-logo" aria-hidden="true"><span>D</span></div>
 
       <div class="brand-name">DEPLOYHUB <span>LITE</span></div>
 
@@ -91,20 +99,20 @@
         to make managing applications easier.
       </p>
 
-      <div class="brand-features">
-        <div class="brand-feature">
-          <span class="feature-check">✓</span>
+      <ul class="brand-features">
+        <li class="brand-feature">
+          <span class="feature-check" aria-hidden="true">✓</span>
           Get started in minutes
-        </div>
-        <div class="brand-feature">
-          <span class="feature-check">✓</span>
+        </li>
+        <li class="brand-feature">
+          <span class="feature-check" aria-hidden="true">✓</span>
           Manage your applications
-        </div>
-        <div class="brand-feature">
-          <span class="feature-check">✓</span>
+        </li>
+        <li class="brand-feature">
+          <span class="feature-check" aria-hidden="true">✓</span>
           Access deployment logs
-        </div>
-      </div>
+        </li>
+      </ul>
     </div>
 
     <div class="brand-panel-bottom">
