@@ -89,7 +89,7 @@ def deploy():
     return redirect(url_for("main.dashboard"))
 
 
-@main.route("/redeploy/<int:dep_id>")
+@main.route("/redeploy/<int:dep_id>", methods=["POST"])
 @login_required
 def redeploy(dep_id):
     d = Deployment.query.filter_by(id=dep_id, user_id=current_user.id).first_or_404()
@@ -99,7 +99,7 @@ def redeploy(dep_id):
     return redirect(url_for("main.dashboard"))
 
 
-@main.route("/delete/<int:dep_id>")
+@main.route("/delete/<int:dep_id>", methods=["POST"])
 @login_required
 def delete(dep_id):
     d = Deployment.query.filter_by(id=dep_id, user_id=current_user.id).first_or_404()

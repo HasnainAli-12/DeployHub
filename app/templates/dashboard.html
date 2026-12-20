@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 {% block content %}
 
@@ -21,6 +20,8 @@
   </div>
 
   <form method="post" action="/deploy" class="deploy-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
     <div class="input-group">
       <label>GitHub Repository URL</label>
       <input name="repo_url" placeholder="https://github.com/owner/repo" required />
@@ -101,12 +102,19 @@
           <td>
             <div class="action-links">
               <a href="/logs/{{ d.id }}" class="action-link logs-link">Logs</a>
-              <a href="/redeploy/{{ d.id }}" class="action-link redeploy-link">Redeploy</a>
-              <a
-                href="/delete/{{ d.id }}"
-                class="action-link delete-link"
-                onclick="return confirm('Delete?');"
-              >Delete</a>
+              <form method="post" action="/redeploy/{{ d.id }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="action-link redeploy-link">Redeploy</button>
+              </form>
+              <form
+                method="post"
+                action="/delete/{{ d.id }}"
+                class="inline-form"
+                onsubmit="return confirm('Delete?');"
+              >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="action-link delete-link">Delete</button>
+              </form>
             </div>
           </td>
         </tr>
@@ -121,10 +129,11 @@
 
   if (table && table.dataset.building === 'yes') {
     setInterval(function () {
-      var typing = Array.from(document.querySelectorAll('form input'))
-        .some(function (i) {
-          return i.value.trim() !== '' || i === document.activeElement;
-        });
+      var typing = Array.from(
+        document.querySelectorAll('form input:not([type="hidden"])'),
+      ).some(function (i) {
+        return i.value.trim() !== '' || i === document.activeElement;
+      });
 
       if (!typing) {
         location.reload();

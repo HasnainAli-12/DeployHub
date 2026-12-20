@@ -1,14 +1,20 @@
+import re
+
 import pytest
 
-from app import create_app
+from app import create_app, db
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    app = create_app({"TESTING": True})
+    app = create_app({"TESTING": True, "WTF_CSRF_ENABLED": False})
     with app.test_client() as c:
         yield c
+
+
+def _csrf_token(html):
+    return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
 
 def test_health(client):
@@ -29,3 +35,51 @@ def test_wrong_password(client):
     client.post("/register", data={"username": "ali", "password": "secret123"})
     r = client.post("/login", data={"username": "ali", "password": "wrong"})
     assert b"Wrong username" in r.data
+
+
+def test_redeploy_and_delete_reject_get(client):
+    assert client.get("/redeploy/1").status_code == 405
+    assert client.get("/delete/1").status_code == 405
+
+
+def test_post_without_csrf_token_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app({"TESTING": True})
+    with app.test_client() as c:
+        r = c.post("/register", data={"username": "ali", "password": "secret123"})
+        assert r.status_code == 400
+        r = c.post("/login", data={"username": "ali", "password": "secret123"})
+        assert r.status_code == 400
+
+
+def test_delete_with_csrf_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    app = create_app({"TESTING": True})
+    with app.app_context():
+        from app.models import Deployment, User
+
+        u = User(username="ali")
+        u.set_password("secret123")
+        db.session.add(u)
+        db.session.flush()
+        d = Deployment(user_id=u.id, name="demo-app", repo_url="https://github.com/a/b")
+        db.session.add(d)
+        db.session.commit()
+        dep_id = d.id
+
+    import app.routes as routes
+
+    monkeypatch.setattr(routes, "delete_deployment", lambda name: None)
+
+    with app.test_client() as c:
+        token = _csrf_token(c.get("/login").get_data(as_text=True))
+        r = c.post(
+            "/login",
+            data={"username": "ali", "password": "secret123", "csrf_token": token},
+        )
+        assert r.status_code == 302
+
+        token = _csrf_token(c.get("/").get_data(as_text=True))
+        r = c.post(f"/delete/{dep_id}", data={"csrf_token": token})
+        assert r.status_code == 302
+        assert c.get(f"/logs/{dep_id}").status_code == 404

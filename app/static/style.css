@@ -393,6 +393,19 @@ input {
   color: #dc5555;
 }
 
+.inline-form {
+  display: inline;
+  margin: 0;
+}
+
+button.action-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .action-link:hover {
   text-decoration: underline;
 }
