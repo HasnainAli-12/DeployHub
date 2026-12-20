@@ -40,6 +40,26 @@ def dashboard():
     return render_template("dashboard.html", deployments=deployments)
 
 
+@main.route("/deployment-progress")
+@login_required
+def deployment_progress():
+    deployments = Deployment.query.filter_by(
+        user_id=current_user.id
+    ).order_by(Deployment.id.desc()).all()
+
+    return {
+        "deployments": [
+            {
+                "id": d.id,
+                "status": d.status,
+                "stage": d.stage,
+                "url": d.url,
+            }
+            for d in deployments
+        ]
+    }
+
+
 @main.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
@@ -112,7 +132,8 @@ def deploy():
 @login_required
 def redeploy(dep_id):
     d = Deployment.query.filter_by(id=dep_id, user_id=current_user.id).first_or_404()
-    d.status, d.logs = "Building", ""
+    d.status, d.stage, d.logs = "Building", "Queued", ""
+    d.url = None
     db.session.commit()
     _start(d.id)
     return redirect(url_for("main.dashboard"))

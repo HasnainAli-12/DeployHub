@@ -55,3 +55,20 @@ def migrate_deployment_name_unique():
         )
         conn.exec_driver_sql("DROP TABLE deployment")
         conn.exec_driver_sql("ALTER TABLE deployment_new RENAME TO deployment")
+
+def migrate_deployment_stage():
+    """Add the deployment stage column to existing databases."""
+    with db.engine.begin() as conn:
+        columns = conn.exec_driver_sql(
+            "PRAGMA table_info('deployment')"
+        ).fetchall()
+
+        column_names = [row[1] for row in columns]
+
+        if "stage" not in column_names:
+            conn.exec_driver_sql(
+                """
+                ALTER TABLE deployment
+                ADD COLUMN stage VARCHAR(80) NOT NULL DEFAULT 'Queued'
+                """
+            )

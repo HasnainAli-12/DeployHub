@@ -76,13 +76,27 @@ spec:
 """
 
 
+
 def run_deploy(app, dep_id):
     with app.app_context():
         d = db.session.get(Deployment, dep_id)
+        if d is None:
+            return
+
         log, workdir = [], tempfile.mkdtemp(prefix="dh-")
         yaml_path = None
+
+        def set_stage(stage):
+            d.stage = stage
+            log.append(f"STAGE: {stage}")
+            d.logs = "\n".join(log)
+            db.session.commit()
+
         try:
+            set_stage("Cloning Repository")
             sh(["git", "clone", "--depth", "1", d.repo_url, workdir], log, timeout=120)
+
+            set_stage("Preparing Build")
             df = os.path.join(workdir, "Dockerfile")
             if not os.path.exists(df):
                 if os.path.exists(os.path.join(workdir, "index.html")):
@@ -91,37 +105,57 @@ def run_deploy(app, dep_id):
                     d.port = 80
                     log.append("No Dockerfile found. Using nginx for static site.")
                 else:
-                    raise RuntimeError("Unsupported repo: no Dockerfile and no index.html")
+                    raise RuntimeError(
+                        "Unsupported repo: no Dockerfile and no index.html"
+                    )
 
             image = f"{DOCKERHUB_USER}/dh-{d.k8s_name}:{int(time.time())}"
+
+            set_stage("Building Docker Image")
             sh(["docker", "build", "-t", image, workdir], log)
+
+            set_stage("Pushing Docker Image")
             sh(["docker", "push", image], log)
 
-            yaml_path = os.path.join(tempfile.gettempdir(), f"deploy-{d.name}.yaml")
+            yaml_path = os.path.join(
+                tempfile.gettempdir(), f"deploy-{d.name}.yaml"
+            )
             with open(yaml_path, "w") as f:
                 f.write(manifest(d.k8s_name, image, d.port))
+
+            set_stage("Deploying to Kubernetes")
             sh(["kubectl", "apply", "-f", yaml_path], log)
+
+            set_stage("Waiting for Rollout")
             sh(
                 [
-                    "kubectl", "rollout", "status", f"deployment/{d.k8s_name}",
+                    "kubectl", "rollout", "status",
+                    f"deployment/{d.k8s_name}",
                     "-n", NAMESPACE, "--timeout=180s",
                 ],
                 log,
                 timeout=240,
             )
-            # The temporary manifest file is removed in the finally block.
 
-            d.status, d.url = "Running", f"http://{d.k8s_name}.{BASE_DOMAIN}"
+            d.status = "Running"
+            d.url = f"http://{d.k8s_name}.{BASE_DOMAIN}"
+            set_stage("Completed")
             log.append("Deployed successfully.")
+
         except Exception as e:
-            d.status, d.url = "Failed", None
+            d.status = "Failed"
+            d.url = None
+            set_stage("Failed")
             log.append(f"ERROR: {e}")
+
         finally:
             if yaml_path and os.path.exists(yaml_path):
                 os.remove(yaml_path)
+
             d.logs = "\n".join(log)
             db.session.commit()
             shutil.rmtree(workdir, ignore_errors=True)
+
 
 
 def delete_deployment(name):

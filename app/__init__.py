@@ -55,7 +55,10 @@ def create_app(test_config=None):
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    from .migrations import migrate_deployment_name_unique
+    from .migrations import (
+        migrate_deployment_name_unique,
+        migrate_deployment_stage,
+)
     from .routes import main
 
     app.register_blueprint(main)
@@ -63,4 +66,5 @@ def create_app(test_config=None):
     with app.app_context():
         db.create_all()
         migrate_deployment_name_unique()
+        migrate_deployment_stage()
     return app

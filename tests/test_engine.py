@@ -164,3 +164,57 @@ def test_failed_redeploy_clears_url_and_removes_manifest(tmp_path, monkeypatch):
         d = db.session.get(Deployment, dep_id)
         assert d.status == "Failed"
         assert d.url is None
+
+
+def test_run_deploy_updates_deployment_stages(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+    observed_stages = []
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        with app.app_context():
+            d = db.session.get(Deployment, dep_id)
+            observed_stages.append(d.stage)
+
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    run_deploy(app, dep_id)
+
+    assert observed_stages == [
+        "Cloning Repository",
+        "Building Docker Image",
+        "Pushing Docker Image",
+        "Deploying to Kubernetes",
+        "Waiting for Rollout",
+    ]
+
+    with app.app_context():
+        d = db.session.get(Deployment, dep_id)
+        assert d.stage == "Completed"
+        assert d.status == "Running"
+        assert "STAGE: Completed" in d.logs
+
+
+def test_run_deploy_sets_failed_stage(tmp_path, monkeypatch):
+    app, dep_id = _make_deployment(tmp_path, monkeypatch)
+
+    def fake_sh(cmd, log, cwd=None, timeout=600):
+        if cmd[0] == "git":
+            with open(os.path.join(cmd[-1], "Dockerfile"), "w") as f:
+                f.write("FROM scratch\n")
+
+        if cmd[:2] == ["docker", "build"]:
+            raise RuntimeError("Docker build failed")
+
+    monkeypatch.setattr("app.engine.sh", fake_sh)
+    run_deploy(app, dep_id)
+
+    with app.app_context():
+        d = db.session.get(Deployment, dep_id)
+        assert d.stage == "Failed"
+        assert d.status == "Failed"
+        assert d.url is None
+        assert "STAGE: Failed" in d.logs
+        assert "Docker build failed" in d.logs
