@@ -42,6 +42,26 @@ def dashboard():
     return render_template("dashboard.html", deployments=deployments)
 
 
+@main.route("/deployment-progress")
+@login_required
+def deployment_progress():
+    deployments = Deployment.query.filter_by(
+        user_id=current_user.id
+    ).order_by(Deployment.id.desc()).all()
+
+    return {
+        "deployments": [
+            {
+                "id": d.id,
+                "status": d.status,
+                "stage": d.stage,
+                "url": d.url,
+            }
+            for d in deployments
+        ]
+    }
+
+
 @main.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
@@ -123,11 +143,19 @@ def deploy():
 @main.route("/redeploy/<int:dep_id>", methods=["POST"])
 @login_required
 def redeploy(dep_id):
-    d = Deployment.query.filter_by(id=dep_id, user_id=current_user.id).first_or_404()
+    d = Deployment.query.filter_by(
+        id=dep_id, user_id=current_user.id
+    ).first_or_404()
+
     if d.status == "Building":
         flash("This app is already building. Wait for it to finish.")
         return redirect(url_for("main.dashboard"))
-    d.status, d.logs = "Building", ""
+
+    d.status = "Building"
+    d.stage = "Queued"
+    d.logs = ""
+    d.url = None
+
     db.session.commit()
     _start(d.id)
     return redirect(url_for("main.dashboard"))

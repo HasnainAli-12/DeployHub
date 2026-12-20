@@ -25,6 +25,7 @@ class Deployment(db.Model):
     repo_url = db.Column(db.String(300), nullable=False)
     port = db.Column(db.Integer, default=80)
     status = db.Column(db.String(20), default="Building")
+    stage = db.Column(db.String(80), default="Queued", nullable=False)
     url = db.Column(db.String(200))
     logs = db.Column(db.Text, default="")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
