@@ -109,3 +109,27 @@ def test_secure_cookie_can_be_disabled_for_http(tmp_path, monkeypatch):
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
     app = create_app()
     assert app.config["SESSION_COOKIE_SECURE"] is False
+
+
+def test_login_is_rate_limited(client):
+    for _ in range(5):
+        r = client.post("/login", data={"username": "ali", "password": "wrong"})
+        assert r.status_code == 200
+    r = client.post("/login", data={"username": "ali", "password": "wrong"})
+    assert r.status_code == 429
+    assert b"Too many attempts" in r.data
+
+
+def test_register_is_rate_limited_per_ip(client):
+    for _ in range(5):
+        r = client.post("/register", data={"username": "ab", "password": "secret123"})
+        assert r.status_code == 200
+    r = client.post("/register", data={"username": "ab", "password": "secret123"})
+    assert r.status_code == 429
+    assert b"Too many attempts" in r.data
+    r = client.post(
+        "/register",
+        data={"username": "ab", "password": "secret123"},
+        headers={"X-Forwarded-For": "203.0.113.5"},
+    )
+    assert r.status_code == 200

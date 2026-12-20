@@ -5,6 +5,8 @@ from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 
+from .ratelimit import RateLimiter
+
 db = SQLAlchemy()
 login_manager = LoginManager()
 login_manager.login_view = "main.login"
@@ -41,9 +43,14 @@ def create_app(test_config=None):
     app.config["SQLALCHEMY_DATABASE_URI"] = (
         f"sqlite:///{os.path.abspath(data_dir)}/deployhub.db"
     )
+    app.config["AUTH_RATE_LIMIT_MAX"] = 5
+    app.config["AUTH_RATE_LIMIT_WINDOW"] = 60
     if test_config:
         app.config.update(test_config)
 
+    app.extensions["auth_limiter"] = RateLimiter(
+        app.config["AUTH_RATE_LIMIT_MAX"], app.config["AUTH_RATE_LIMIT_WINDOW"]
+    )
     db.init_app(app)
     login_manager.init_app(app)
     csrf.init_app(app)

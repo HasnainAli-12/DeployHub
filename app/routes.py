@@ -11,6 +11,19 @@ from .models import Deployment, User
 main = Blueprint("main", __name__)
 
 
+def _client_ip():
+    # Behind the Ingress (Traefik) the real client IP is in X-Forwarded-For.
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.remote_addr
+
+
+def _too_many_attempts(endpoint):
+    limiter = current_app.extensions["auth_limiter"]
+    return not limiter.allow((_client_ip(), endpoint))
+
+
 def _start(dep_id):
     app = current_app._get_current_object()
     threading.Thread(target=run_deploy, args=(app, dep_id), daemon=True).start()
@@ -30,6 +43,9 @@ def dashboard():
 @main.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
+        if _too_many_attempts("register"):
+            flash("Too many attempts. Wait one minute and try again.")
+            return render_template("register.html"), 429
         u = request.form["username"].strip()
         p = request.form["password"]
         if len(u) < 3 or len(p) < 6:
@@ -48,6 +64,9 @@ def register():
 @main.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
+        if _too_many_attempts("login"):
+            flash("Too many attempts. Wait one minute and try again.")
+            return render_template("login.html"), 429
         user = User.query.filter_by(username=request.form["username"]).first()
         if user and user.check_password(request.form["password"]):
             login_user(user)
