@@ -28,6 +28,9 @@ spec:
           valueFrom: {secretKeyRef: {name: deployhub-secret, key: SECRET_KEY}}
         - name: DOCKERHUB_USER
           valueFrom: {secretKeyRef: {name: dockerhub-cred, key: DOCKERHUB_USER}}
+        # Ingress is plain HTTP for now. Set to "true" after you add TLS.
+        - name: SESSION_COOKIE_SECURE
+          value: "false"
         - name: BASE_DOMAIN
           value: "52.184.34.58.nip.io"
         - name: DATA_DIR

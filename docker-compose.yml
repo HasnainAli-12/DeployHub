@@ -7,5 +7,7 @@ services:
       - SECRET_KEY=${SECRET_KEY:-dev-only}
       - DOCKERHUB_USER=${DOCKERHUB_USER:-yourname}
       - BASE_DOMAIN=${BASE_DOMAIN:-127.0.0.1.nip.io}
+      # Local Compose serves plain HTTP, so the Secure cookie flag is off here.
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
     volumes:
       - ./data:/data

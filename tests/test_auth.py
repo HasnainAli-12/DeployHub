@@ -83,3 +83,29 @@ def test_delete_with_csrf_token(tmp_path, monkeypatch):
         r = c.post(f"/delete/{dep_id}", data={"csrf_token": token})
         assert r.status_code == 302
         assert c.get(f"/logs/{dep_id}").status_code == 404
+
+
+def test_missing_secret_key_fails_fast(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        create_app()
+
+
+def test_secret_key_and_cookie_flags(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("SECRET_KEY", "from-env")
+    monkeypatch.delenv("SESSION_COOKIE_SECURE", raising=False)
+    app = create_app()
+    assert app.config["SECRET_KEY"] == "from-env"
+    assert app.config["SESSION_COOKIE_SECURE"] is True
+    assert app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
+
+
+def test_secure_cookie_can_be_disabled_for_http(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("SECRET_KEY", "from-env")
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    app = create_app()
+    assert app.config["SESSION_COOKIE_SECURE"] is False

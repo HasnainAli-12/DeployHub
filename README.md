@@ -13,6 +13,7 @@ Flask, SQLite, Docker, Jenkins, k3s, Docker Hub, pytest
 python -m venv venv
 venv\Scripts\activate          # Linux/Mac: source venv/bin/activate
 pip install -r requirements.txt
+set SECRET_KEY=dev             # Linux/Mac: export SECRET_KEY=dev
 python run.py                  # http://localhost:5000
 pytest -v
 ```
@@ -42,3 +43,9 @@ GitHub push -> Jenkins webhook -> test -> build image -> push to Docker Hub -> d
 - For public use, replace the Docker socket with a rootless builder (for
   example Rootless Docker, Kaniko or BuildKit) and run the app as a non-root
   user.
+- `SECRET_KEY` is required. The app stops at startup when it is not set. Use
+  a long random value in production.
+- Session cookies use `HttpOnly` and `SameSite=Lax`. `SESSION_COOKIE_SECURE`
+  is on by default, so cookies go only over HTTPS. Set
+  `SESSION_COOKIE_SECURE=false` only for plain HTTP. Docker Compose does this
+  for local use, and `k8s/deployment.yaml` does it until the Ingress has TLS.
