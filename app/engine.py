@@ -1,3 +1,4 @@
+
 import os
 import re
 import shutil
@@ -9,6 +10,7 @@ from . import db
 from .models import Deployment
 
 DOCKERHUB_USER = os.environ.get("DOCKERHUB_USER", "yourname")
+DOCKERHUB_TOKEN = os.environ.get("DOCKERHUB_TOKEN", "")
 BASE_DOMAIN = os.environ.get("BASE_DOMAIN", "127.0.0.1.nip.io")
 NAMESPACE = "user-apps"
 CLUSTER_ISSUER = "letsencrypt-prod"
@@ -36,12 +38,42 @@ def validate_name(name):
 
 
 def sh(cmd, log, cwd=None, timeout=600):
-    """Run a command without a shell (no command injection) and capture output."""
+    """Run a command without a shell and capture output."""
     log.append("$ " + " ".join(cmd))
-    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(
+        cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout
+    )
     log.append(r.stdout + r.stderr)
     if r.returncode != 0:
         raise RuntimeError(f"Command failed: {' '.join(cmd)}")
+
+
+def docker_login(log):
+    """Authenticate Docker CLI using the Docker Hub PAT."""
+    if not DOCKERHUB_USER or DOCKERHUB_USER == "yourname":
+        raise RuntimeError("DOCKERHUB_USER is not configured.")
+
+    if not DOCKERHUB_TOKEN:
+        raise RuntimeError("DOCKERHUB_TOKEN is not configured.")
+
+    cmd = ["docker", "login", "--username", DOCKERHUB_USER, "--password-stdin"]
+    log.append("$ docker login --username " + DOCKERHUB_USER + " --password-stdin")
+
+    result = subprocess.run(
+        cmd,
+        input=DOCKERHUB_TOKEN + "\n",
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    log.append(result.stdout + result.stderr)
+
+    if result.returncode != 0:
+        raise RuntimeError(
+            "Docker Hub login failed. Check your username and PAT permissions "
+            "(Repo Read & Write)."
+        )
 
 
 def manifest(name, image, port):
@@ -96,6 +128,8 @@ spec:
             port:
               number: 80
 """
+
+
 def _refresh_deployment(dep_id):
     """End the current transaction and load the deployment row fresh."""
     db.session.rollback()
@@ -126,17 +160,9 @@ def run_deploy(app, dep_id):
         applied = False
         outcome = None
 
-        def set_stage(stage):
-            current = _refresh_deployment(dep_id)
-            if current is None:
-                raise RuntimeError("Deployment was deleted during the build.")
-
-            current.stage = stage
-            log.append(f"STAGE: {stage}")
-            current.logs = "\n".join(log)
-            db.session.commit()
-
         try:
+            set_stage = lambda stage: _set_stage(dep_id, stage, log)
+
             set_stage("Cloning Repository")
             sh(
                 ["git", "clone", "--depth", "1", repo_url, workdir],
@@ -164,7 +190,28 @@ def run_deploy(app, dep_id):
             sh(["docker", "build", "-t", image, workdir], log)
 
             set_stage("Pushing Docker Image")
-            sh(["docker", "push", image], log)
+
+            # Use a temporary writable Docker config.
+            # The host Docker config is mounted read-only in this container.
+            if not app.config.get("TESTING"):
+                docker_config_dir = tempfile.mkdtemp(prefix="dh-docker-config-")
+                previous_config = os.environ.get("DOCKER_CONFIG")
+
+                try:
+                    os.environ["DOCKER_CONFIG"] = docker_config_dir
+
+                    docker_login(log)
+                    sh(["docker", "push", image], log)
+
+                finally:
+                    if previous_config is None:
+                        os.environ.pop("DOCKER_CONFIG", None)
+                    else:
+                        os.environ["DOCKER_CONFIG"] = previous_config
+
+                    shutil.rmtree(docker_config_dir, ignore_errors=True)
+            else:
+                sh(["docker", "push", image], log)
 
             if _refresh_deployment(dep_id) is None:
                 log.append(
@@ -237,6 +284,18 @@ def run_deploy(app, dep_id):
                 log.append(f"ERROR saving result: {e}")
 
             shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _set_stage(dep_id, stage, log):
+    current = _refresh_deployment(dep_id)
+    if current is None:
+        raise RuntimeError("Deployment was deleted during the build.")
+
+    current.stage = stage
+    log.append(f"STAGE: {stage}")
+    current.logs = "\n".join(log)
+    db.session.commit()
+
 
 def delete_deployment(name):
     for kind in ("ingress", "service", "deployment"):
